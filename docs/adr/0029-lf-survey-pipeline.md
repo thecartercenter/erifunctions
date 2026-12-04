@@ -78,3 +78,30 @@ entry, not an edit hidden in one report.
   WHO rules need and does not replace it.
 - Not in scope: a PVS protocol. WHO has not set one; erifunctions encodes the rules WHO has set and reports which
   one each result is compared with.
+
+## Issues
+
+| Item | Issue |
+|------|-------|
+| (a) | #407 |
+| (b) | #408 |
+| (c) | #409 |
+| (d) | #410 |
+| (e) | #411 |
+| (f) | #412 |
+| (g) | #413 |
+| (h) | #414 |
+| (i) | #415 |
+| (j) | #416 |
+| (k) | #417 |
+| (l) | #418 |
+| (m) | #419 |
+| (n) | #420 |
+| (o) | #421 |
+| (p) | #422 |
+| (q) | #423 |
+| (r) | #424 |
+| (s) | #425 |
+| (t) | #426 |
+| (u) | #427 |
+| (v) | #428 |
