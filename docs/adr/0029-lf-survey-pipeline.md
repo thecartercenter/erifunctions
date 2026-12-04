@@ -26,9 +26,13 @@ has no staged-to-`eri_approve()` path.
 The copies have already diverged. Both reports also needed the decision rules of the WHO 2025 LF manual (*Monitoring
 and epidemiological assessment of mass drug administration*, second edition), which erifunctions does not encode.
 
-- TAS (Box 2): a one-sided test of antigen prevalence below 1%, with at most a 5% chance of passing at 1% and at
-  least 75% power at 0.25%. Cluster samples multiply the sample size and the critical cut-off by a design effect.
-- EMS (section 6.3.5): antigen prevalence below 2% in people aged 20 and older, on the point estimate.
+- TAS (chapter 7, Box 2): a one-sided test of prevalence below 1%, antigen for *W. bancrofti* or antibody for
+  *Brugia*, with at most a 5% chance of passing at 1% and at least 75% power at 0.25%. Cluster samples multiply the
+  sample size and the critical cut-off by a design effect of 2.0, or 1.5 when the survey population is under 2,400.
+- EMS (section 6.3.5): a site passes if antigen prevalence is below 2% or microfilaria (Mf) prevalence is below 1%,
+  in people aged 20 and older, on the point estimates. The Mf denominator is everyone tested for antigen, and an
+  antigen-positive person with no Mf result counts as Mf-positive. The evaluation unit passes only if every site
+  passes.
 - PVS (chapter 10): no protocol of its own. Targeted PVS surveys reuse the methods above.
 
 A weighted survey also needs design-based bounds. `survey::svyciprop(method = "beta")` does not cap the
@@ -44,6 +48,10 @@ and probabilities to the research project, would have prevented that.
 
 erifunctions owns the generic LF survey pipeline and a standard survey report kit. A study repo keeps only its
 `report.qmd`, `config.yml` and study-specific analysis scripts.
+
+This is one decision, ownership; the numbered items below are its scope, not separate decisions. They are kept in
+one record because they come from the same two surveys and only make sense together. Where an item makes a choice
+of its own (how a WHO rule is encoded, how draws are recorded), that choice gets its own ADR when it is designed.
 
 1. **Pipeline helpers** (issues a-f, i, k, l): ODK form type handling, `eri_odk_codebook()`, the antigen recode,
    `eri_link_by_barcode()`, `eri_dedupe()`, `eri_lf_site_decision()`, `eri_research_pull(pattern =)`, the ODK
