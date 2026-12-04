@@ -91,6 +91,7 @@ brief's "Some Questions" section (see [`vision.md`](vision.md)).
 | [0026](adr/0026-wire-consistency-block-into-cmr-dq-report.md) | `eri_cmr_dq_report()` now chains `add_anomaly_consistency()`, so every schema's `consistency:` block actually runs (was silently inert since the feature shipped); a rule that cannot run is now recorded and reported, not mistaken for a pass (#374 addendum) | Training-tabs consistency check surfaced the gap (issue #334) |
 | [0027](adr/0027-erifunctions-owns-bi-output-contract.md) | erifunctions produces the Power BI inputs directly; the contractor pipeline consolidates in stages, adapters retire at cutover rather than on a streak | The consultancy ended; the streak had no operator (#344) |
 | [0028](adr/0028-explicit-auth-outranks-ambient-service-principal.md) | A supplied `auth` or `creds_yaml_path` outranks ambient service principal credentials; the connection announces its identity, and governed actions warn when ADR-0003's verified-identity guarantee has lapsed to the self-declared fallback | Maintainer silently authenticated as the service principal (issue #357) |
+| [0029](adr/0029-lf-survey-pipeline.md) | **Proposed.** erifunctions owns the generic LF survey pipeline and a standard survey report kit: WHO TAS/EMS decision rules, design-based bounds, recorded sampling draws, render/lint/docx-check | Two LF surveys (EMS, PVS) each carried their own copy of the same pipeline and report scaffolding (#367) |
 
 ---
 
