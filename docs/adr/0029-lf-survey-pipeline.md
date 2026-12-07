@@ -29,6 +29,10 @@ and epidemiological assessment of mass drug administration*, second edition), wh
 - TAS (chapter 7, Box 2): a one-sided test of prevalence below 1%, antigen for *W. bancrofti* or antibody for
   *Brugia*, with at most a 5% chance of passing at 1% and at least 75% power at 0.25%. Cluster samples multiply the
   sample size and the critical cut-off by a design effect of 2.0, or 1.5 when the survey population is under 2,400.
+  The decision rules themselves (n and d) are tabulated by survey population N in **Table 11** (printed p. 36),
+  computed with the hypergeometric. For large N they are not the smallest binomial sample meeting both conditions:
+  for N > 50,000 Table 11 gives 846 / d = 3 (systematic) and 1,692 / d = 6 (cluster), against a binomial minimum
+  of 628 / 2 and 1,256 / 4. Section 7.3.5 says how to pick a row when a survey falls short of its sample size.
 - EMS (section 6.3.5): a site passes if antigen prevalence is below 2% or microfilaria (Mf) prevalence is below 1%,
   in people aged 20 and older, on the point estimates. The Mf denominator is everyone tested for antigen, and an
   antigen-positive person with no Mf result counts as Mf-positive. The evaluation unit passes only if every site
@@ -59,7 +63,8 @@ of its own (how a WHO rule is encoded, how draws are recorded), that choice gets
 2. **Bounds** (g): `eri_prev_ci()` for exact intervals and `eri_prev_bounds()` for survey designs (Korn-Graubard with
    the effective n capped at n, Clopper-Pearson on the Kish effective n, ICC-deflated bounds; one- or two-sided).
 3. **WHO decision rules** (q): `eri_lf_tas_decision()` and `eri_lf_ems_decision()`, each returning the result with
-   the manual section it implements.
+   the manual section it implements. The TAS planning size and cut-off come from Table 11 for the survey
+   population N; the binomial minimum is reported only as a labelled extra.
 4. **Report kit** (h, j, m, n, o, p): a docx survey-report template in `inst/templates/`, `eri_report_render()`,
    `eri_report_lint_numbers()`, `eri_report_check_docx()`, report text helpers and the TOC writer, and
    `eri_research_upload_file()` for rendered documents.
@@ -81,7 +86,7 @@ entry, not an edit hidden in one report.
 - Existing study repos migrate when they next re-render, then delete their local copies (v).
 - Sampling designs become reproducible from Azure: a lost laptop folder no longer loses the design.
 - The package takes on survey statistics (bounds, the TAS rule). These need unit tests against known values
-  (binomial identities, the smallest TAS sample size) because a wrong bound changes a programme decision.
+  (binomial identities and the rows of WHO Table 11) because a wrong bound changes a programme decision.
 - Not in scope: a general survey-analysis framework. erifunctions wraps the `survey` package for the bounds the
   WHO rules need and does not replace it.
 - Not in scope: a PVS protocol. WHO has not set one; erifunctions encodes the rules WHO has set and reports which
