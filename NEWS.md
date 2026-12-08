@@ -1,5 +1,15 @@
 # erifunctions (development version)
 
+## Study CI uses the lockfile's R version (#430)
+
+The CI workflow written by `eri_research_scaffold()` installed whatever R was newest. When R 4.6.2
+came out, lockfiles pinned to R 4.5.2 stopped restoring (`Matrix` no longer compiles), so study repo
+checks went red with no change in the study. The workflow now asks for the R version in `renv.lock`.
+Repos scaffolded earlier need the same line (`r-version: renv` under `setup-r`).
+
+The spatial workflow vignette called `eri_spatial_load_landscan()`, which does not exist; it now shows
+`eri_spatial_pop()`.
+
 ## Cross-sheet DQ rules are read by their exact name (#397)
 
 The CMR approval gate and the cross-sheet check read a country's `cross_consistency:` block
