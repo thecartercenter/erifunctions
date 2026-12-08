@@ -134,19 +134,13 @@ ggplot(map_data) +
 ## LandScan population raster
 
 LandScan global population rasters are stored in Azure under
-`spatial/landscan/`. Use `eri_spatial_load_landscan()` (from `R/spatial.R`)
-to load the raster for a given year, then extract population for each admin
-unit using the `exactextractr` package:
+`spatial/landscan/`. `eri_spatial_pop()` (from `R/spatial.R`) loads the raster
+for a given year (the latest in Azure if `year` is `NULL`) and adds a `pop`
+column with the population summed within each admin unit (via `exactextractr`):
 
 ```{r landscan}
-library(terra)
-library(exactextractr)
-
-pop_raster <- eri_spatial_load_landscan(year = 2023)
-communes   <- eri_spatial_load("ht", level = 2)
-
-# Sum population pixels within each commune
-communes$population <- exact_extract(pop_raster, communes, "sum")
+communes <- eri_spatial_load("ht", level = 2) |>
+  eri_spatial_pop(year = 2023)
 ```
 
 ## Onchocerciasis programme-status maps
