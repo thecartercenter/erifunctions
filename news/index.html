@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">erifunctions</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.55</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.56</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,9 +71,21 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/thecartercenter/erifunctions/blob/v0.9.55/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/thecartercenter/erifunctions/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.9.56" id="erifunctions-0956">erifunctions 0.9.56<a class="anchor" aria-label="anchor" href="#erifunctions-0956"></a></h2>
+<div class="section level3">
+<h3 id="study-ci-uses-the-lockfiles-r-version-0-9-56">Study CI uses the lockfile’s R version (<a href="https://github.com/thecartercenter/erifunctions/issues/430" class="external-link">#430</a>)<a class="anchor" aria-label="anchor" href="#study-ci-uses-the-lockfiles-r-version-0-9-56"></a></h3>
+<p>The CI workflow written by <code><a href="../reference/eri_research_scaffold.html">eri_research_scaffold()</a></code> installed whatever R was newest. When R 4.6.2 came out, lockfiles pinned to R 4.5.2 stopped restoring (<code>Matrix</code> no longer compiles), so study repo checks went red with no change in the study. The workflow now asks for the R version in <code>renv.lock</code>. Repos scaffolded earlier need the same line (<code>r-version: renv</code> under <code>setup-r</code>).</p>
+<p>The spatial workflow vignette called <code>eri_spatial_load_landscan()</code>, which does not exist; it now shows <code><a href="../reference/eri_spatial_pop.html">eri_spatial_pop()</a></code>.</p>
+</div>
+<div class="section level3">
+<h3 id="cross-sheet-dq-rules-are-read-by-their-exact-name-0-9-56">Cross-sheet DQ rules are read by their exact name (<a href="https://github.com/thecartercenter/erifunctions/issues/397" class="external-link">#397</a>)<a class="anchor" aria-label="anchor" href="#cross-sheet-dq-rules-are-read-by-their-exact-name-0-9-56"></a></h3>
+<p>The CMR approval gate and the cross-sheet check read a country’s <code>cross_consistency:</code> block with R’s <code>$</code>. <code>$</code> also accepts a longer name that starts with <code>cross_consistency</code>, so a block renamed to switch it off (say <code>cross_consistency_off:</code>) would still have run and still have blocked approval. Both now look for the exact name.</p>
+</div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.55" id="erifunctions-0955">erifunctions 0.9.55<a class="anchor" aria-label="anchor" href="#erifunctions-0955"></a></h2>
 <div class="section level3">
@@ -938,7 +950,7 @@ These come from the data, not from mismatched district names: every flagged dist
 <div class="section level3">
 <h3 id="fixes-cmr-ingeststage-hardening-phase-0-9-1">Fixes: CMR ingest/stage hardening (Phase 3)<a class="anchor" aria-label="anchor" href="#fixes-cmr-ingeststage-hardening-phase-0-9-1"></a></h3>
 <ul><li>
-<strong><code>eri_stage_cmr(period = NULL)</code></strong> now auto-selects the most recent period with a robust lexical <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> over the <code>YYYYMM</code> directory labels, instead of <code><a href="https://rspatial.github.io/terra/reference/summarize-generics.html" class="external-link">which.max()</a></code> on those character labels — which coerced them to numeric (a warning, and <code>integer(0)</code> for any non-numeric label, so a future ISO/underscore period format would have silently selected nothing).</li>
+<strong><code>eri_stage_cmr(period = NULL)</code></strong> now auto-selects the most recent period with a robust lexical <code><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max()</a></code> over the <code>YYYYMM</code> directory labels, instead of <code><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.max()</a></code> on those character labels — which coerced them to numeric (a warning, and <code>integer(0)</code> for any non-numeric label, so a future ISO/underscore period format would have silently selected nothing).</li>
 <li>
 <strong><code><a href="../reference/eri_ingest_cmr.html">eri_ingest_cmr()</a></code></strong> fails with a helpful, named error listing the available sheets when the (alias-resolved) <code>sheet</code> isn’t in the workbook, instead of an opaque <code>readxl</code> error.</li>
 </ul></div>

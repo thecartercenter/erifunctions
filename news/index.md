@@ -1,5 +1,29 @@
 # Changelog
 
+## erifunctions 0.9.56
+
+### Study CI uses the lockfile’s R version ([\#430](https://github.com/thecartercenter/erifunctions/issues/430))
+
+The CI workflow written by
+[`eri_research_scaffold()`](https://thecartercenter.github.io/erifunctions/reference/eri_research_scaffold.md)
+installed whatever R was newest. When R 4.6.2 came out, lockfiles pinned
+to R 4.5.2 stopped restoring (`Matrix` no longer compiles), so study
+repo checks went red with no change in the study. The workflow now asks
+for the R version in `renv.lock`. Repos scaffolded earlier need the same
+line (`r-version: renv` under `setup-r`).
+
+The spatial workflow vignette called `eri_spatial_load_landscan()`,
+which does not exist; it now shows
+[`eri_spatial_pop()`](https://thecartercenter.github.io/erifunctions/reference/eri_spatial_pop.md).
+
+### Cross-sheet DQ rules are read by their exact name ([\#397](https://github.com/thecartercenter/erifunctions/issues/397))
+
+The CMR approval gate and the cross-sheet check read a country’s
+`cross_consistency:` block with R’s `$`. `$` also accepts a longer name
+that starts with `cross_consistency`, so a block renamed to switch it
+off (say `cross_consistency_off:`) would still have run and still have
+blocked approval. Both now look for the exact name.
+
 ## erifunctions 0.9.55
 
 ### Failed attachment downloads are no longer saved as images ([\#393](https://github.com/thecartercenter/erifunctions/issues/393))
@@ -2579,9 +2603,9 @@ records persisted or shared) against each country’s real May 2026
   period with a robust lexical
   [`max()`](https://rdrr.io/r/base/Extremes.html) over the `YYYYMM`
   directory labels, instead of
-  [`which.max()`](https://rspatial.github.io/terra/reference/summarize-generics.html)
-  on those character labels — which coerced them to numeric (a warning,
-  and `integer(0)` for any non-numeric label, so a future ISO/underscore
+  [`which.max()`](https://rdrr.io/r/base/which.min.html) on those
+  character labels — which coerced them to numeric (a warning, and
+  `integer(0)` for any non-numeric label, so a future ISO/underscore
   period format would have silently selected nothing).
 - **[`eri_ingest_cmr()`](https://thecartercenter.github.io/erifunctions/reference/eri_ingest_cmr.md)**
   fails with a helpful, named error listing the available sheets when

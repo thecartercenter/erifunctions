@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="index.html">erifunctions</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.55</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.56</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,7 +71,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="logo.png" class="logo" alt=""><h1>Contributing to erifunctions</h1>
-      <small class="dont-index">Source: <a href="https://github.com/thecartercenter/erifunctions/blob/v0.9.55/CONTRIBUTING.md" class="external-link"><code>CONTRIBUTING.md</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/thecartercenter/erifunctions/blob/main/CONTRIBUTING.md" class="external-link"><code>CONTRIBUTING.md</code></a></small>
     </div>
 
 <div id="contributing-to-erifunctions" class="section level1">
@@ -121,8 +121,12 @@
 </ul></div>
 <div class="section level2">
 <h2 id="phase-releases">Phase releases<a class="anchor" aria-label="anchor" href="#phase-releases"></a></h2>
-<p>When all issues in a phase are closed: 1. Update <code>NEWS.md</code> and <code>README.md</code>. 2. Bump <code>Version:</code> in <code>DESCRIPTION</code>. 3. Merge <code>dev</code> → <code>main</code> via a squash PR. 4. Create a GitHub release tagged <code>v{version}</code>.</p>
-</div>
+<p>When all issues in a phase are closed, follow <code>.claude/skills/release/SKILL.md</code> (it works the same by hand as with Claude Code). In short:</p>
+<ol style="list-style-type: decimal"><li>Branch <code>release/{version}</code> from <code>dev</code> and merge <code>main</code> into it.</li>
+<li>Write the <code>NEWS.md</code> entries, then run <code>Rscript tools/bump_version.R {version}</code>. It updates <code>DESCRIPTION</code>, the <code>NEWS.md</code> heading and the <code>README.md</code> version line together.</li>
+<li>Open a PR to <code>main</code> and merge it with a merge commit, not a squash, so <code>dev</code> can fast-forward to <code>main</code> afterwards.</li>
+<li>Tag <code>v{version}</code>, create the GitHub release, and fast-forward <code>dev</code> to <code>main</code>.</li>
+</ol></div>
 </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
