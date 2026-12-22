@@ -1,0 +1,147 @@
+#### De-duplication with the dropped rows kept, and ids shared by different people (ADR-0029 (e), #411, #432) ####
+
+#' De-duplicate records and keep what was dropped
+#'
+#' Keeps one row for each value of `keys` and returns the rows it dropped with the reason, so a
+#' report can say how many records were removed and why. Within a group of rows that share a key,
+#' the rows are put in the order given by `...` (as in [dplyr::arrange()]) and the first is kept.
+#' With no `...` the first row in the data's own order is kept.
+#'
+#' Rows with a missing value in any key column are never treated as duplicates of each other: they
+#' are all kept and counted in the print-out, because two missing ids are not the same person.
+#'
+#' @param data A data frame.
+#' @param keys `chr` The columns that identify a record, such as a participant id or a barcode. To
+#'   keep two people who share an id apart, build the key with [eri_link_key()] first.
+#' @param ... Orderings that choose the row to keep, best first, as in [dplyr::arrange()]. For
+#'   example, to prefer finalised forms and then the latest submission:
+#'   `dplyr::desc(recordtype == "3"), dplyr::desc(SubmissionDate)`.
+#' @returns An `eri_dedupe` object, a list with:
+#'   * `kept`: one row per key (plus every row with a missing key), in the data's original order,
+#'     with `dup_n`, the number of rows that shared its key (1 for a unique row).
+#'   * `dropped`: the rows removed, with `dup_n` and `dedupe_reason`, which names the key and the
+#'     ordering used.
+#'   * `keys`, `order`: the key columns and the ordering, as text.
+#' @examples
+#' forms <- data.frame(id = c("A1", "A1", "B2", NA, NA), recordtype = c("1", "3", "3", "3", "3"),
+#'                     submitted = as.Date("2026-11-01") + 0:4)
+#' d <- eri_dedupe(forms, "id", dplyr::desc(recordtype == "3"), dplyr::desc(submitted))
+#' d
+#' d$dropped
+#' @export
+eri_dedupe <- function(data, keys, ...) {
+  if (!is.data.frame(data)) cli::cli_abort("{.arg data} must be a data frame.")
+  if (!is.character(keys) || !length(keys) || !all(keys %in% names(data))) {
+    miss <- setdiff(keys, names(data))
+    cli::cli_abort("{.arg keys} must name columns of {.arg data}{if (length(miss)) paste0('; not found: ', paste(miss, collapse = ', ')) else ''}.")
+  }
+  taken <- intersect(c("dup_n", "dedupe_reason", ".eri_row", ".eri_rank"), names(data))
+  if (length(taken)) cli::cli_abort("{.arg data} already has column{?s} {.field {taken}}. Rename {?it/them} first.")
+  dots <- rlang::enquos(...)
+  order_txt <- vapply(dots, rlang::as_label, character(1L))
+  was_sf <- inherits(data, "sf")
+
+  d <- data
+  d$.eri_row <- seq_len(nrow(d))
+  na_key <- Reduce(`|`, lapply(keys, function(k) is.na(d[[k]])), FALSE)
+  key <- do.call(paste, c(lapply(keys, function(k) as.character(d[[k]])), sep = "\r"))
+  key[na_key] <- paste0("\rNA\r", which(na_key))
+  d$dup_n <- as.integer(stats::ave(seq_along(key), key, FUN = length))
+
+  ordered <- dplyr::arrange(d, factor(key, levels = unique(key)), !!!dots, .data$.eri_row)
+  ordered_key <- key[ordered$.eri_row]
+  first <- !duplicated(ordered_key)
+  kept <- ordered[first, , drop = FALSE]
+  kept <- kept[order(kept$.eri_row), , drop = FALSE]
+  dropped <- ordered[!first, , drop = FALSE]
+  dropped <- dropped[order(dropped$.eri_row), , drop = FALSE]
+  how <- if (length(order_txt)) paste0("kept the first by ", paste(order_txt, collapse = ", ")) else "kept the first row"
+  dropped$dedupe_reason <- rep(paste0("duplicate ", paste(keys, collapse = " + "), "; ", how), nrow(dropped))
+  kept$.eri_row <- NULL
+  dropped$.eri_row <- NULL
+  if (!was_sf) {
+    kept <- tibble::as_tibble(kept)
+    dropped <- tibble::as_tibble(dropped)
+  }
+  rownames(kept) <- NULL
+  rownames(dropped) <- NULL
+
+  structure(
+    list(kept = kept, dropped = dropped, keys = keys, order = unname(order_txt), n_missing_key = sum(na_key)),
+    class = "eri_dedupe"
+  )
+}
+
+#' @export
+print.eri_dedupe <- function(x, ...) {
+  groups <- sum(x$kept$dup_n > 1L)
+  cli::cli_text("De-duplicated on {.field {x$keys}}: kept {nrow(x$kept)} row{?s}, dropped {nrow(x$dropped)}.")
+  cli::cli_bullets(c(
+    "*" = "Keys with more than one row: {groups}",
+    "*" = "Rows with a missing key, all kept: {x$n_missing_key}",
+    "*" = "Row kept from each group: {if (length(x$order)) paste(x$order, collapse = ', ') else 'the first'}"
+  ))
+  invisible(x)
+}
+
+#' Find ids carried by more than one person, and build keys that keep them apart
+#'
+#' A participant id or a barcode is sometimes issued to two different people. De-duplicated on the
+#' id alone, one of them is dropped as a duplicate and their results are merged. An id is *shared*
+#' when its rows carry more than one distinct name once names are normalised: accents removed,
+#' case and punctuation ignored and the words sorted, so `"Opio John-Paul"` and
+#' `"JOHN PAUL OPIO"` are the same name. Rows with no name are not counted.
+#'
+#' [eri_link_split_shared_ids()] returns the shared ids. [eri_link_key()] returns one key per row:
+#' the plain id, or for a shared id `"<id>|<name>"`, so each person gets their own key. A
+#' resubmitted form (same id, same name) keeps the plain id and is still a duplicate. Build the key
+#' the same way on both sides of a link (for example enrolment and results), with the split found on
+#' the enrolment side, so a result follows the person whose name it carries.
+#'
+#' @param ids Participant ids or barcodes.
+#' @param names The names recorded with them, the same length as `ids`.
+#' @param split The shared ids, from [eri_link_split_shared_ids()].
+#' @returns [eri_link_split_shared_ids()]: a character vector of shared ids. [eri_link_key()]: a
+#'   character vector of keys, the same length as `ids`. A row of a shared id with no name keeps the
+#'   plain id.
+#' @examples
+#' ids   <- c("K-01", "K-01", "K-02", "K-02")
+#' names <- c("Opio John", "Akello Grace", "Okot Peter", "peter okot")
+#' split <- eri_link_split_shared_ids(ids, names)
+#' split
+#' eri_link_key(ids, names, split)
+#' @export
+eri_link_split_shared_ids <- function(ids, names) {
+  .eri_check_same_length(ids, names)
+  nk <- .eri_name_key(names)
+  ok <- !is.na(ids) & !is.na(nk)
+  if (!any(ok)) return(character())
+  n_names <- tapply(nk[ok], as.character(ids[ok]), function(x) length(unique(x)))
+  sort(names(n_names)[n_names > 1L])
+}
+
+#' @rdname eri_link_split_shared_ids
+#' @export
+eri_link_key <- function(ids, names, split = eri_link_split_shared_ids(ids, names)) {
+  .eri_check_same_length(ids, names)
+  nk <- .eri_name_key(names)
+  ids <- as.character(ids)
+  ifelse(!is.na(ids) & ids %in% split & !is.na(nk), paste0(ids, "|", nk), ids)
+}
+
+.eri_check_same_length <- function(ids, names) {
+  if (length(ids) != length(names)) {
+    cli::cli_abort("{.arg ids} and {.arg names} must be the same length ({length(ids)} and {length(names)}).")
+  }
+}
+
+# A name for matching only: ASCII letters, lower case, words sorted and joined by "-". NA when empty.
+.eri_name_key <- function(x) {
+  words <- strsplit(.eri_normalize_name(x), " ", fixed = TRUE)
+  k <- vapply(words, function(w) {
+    w <- gsub("[^a-z]", "", w)
+    paste(sort(w[nzchar(w)]), collapse = "-")
+  }, character(1L))
+  k[is.na(x) | !nzchar(k)] <- NA_character_
+  k
+}
