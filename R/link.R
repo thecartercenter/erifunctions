@@ -75,7 +75,14 @@ eri_link_by_gps <- function(forms, units, unit_id, max_dist = 50, form_id = NULL
     gps_unit[has] <- ids[near]
     gps_dist[has] <- as.numeric(sf::st_distance(f_pts$geom[has], u_pts$geom[near], by_element = TRUE))
   }
-  status <- ifelse(f_pts$missing, "no_gps", ifelse(gps_dist <= max_dist, "linked", "too_far"))
+  status <- rep("no_gps", n)
+  status[has] <- ifelse(gps_dist[has] <= max_dist, "linked", "too_far")
+  if (length(has) && !any(status == "linked") && stats::median(gps_dist[has]) > 1e5) {
+    cli::cli_warn(c(
+      "No form is within {max_dist} m of a unit; the median distance is {round(stats::median(gps_dist[has]) / 1000)} km.",
+      "i" = "Check that {.arg form_coords} and {.arg unit_coords} give longitude first, then latitude."
+    ))
+  }
 
   links <- forms
   if (inherits(links, "sf")) links <- sf::st_drop_geometry(links)
@@ -132,14 +139,24 @@ print.eri_gps_link <- function(x, ...) {
     cli::cli_abort("{.arg {arg}} needs longitude and latitude columns {.field {coords}}.")
   }
   # as.character first: a factor's as.numeric() gives its level codes, not the coordinates.
-  lon <- suppressWarnings(as.numeric(as.character(x[[coords[1]]])))
-  lat <- suppressWarnings(as.numeric(as.character(x[[coords[2]]])))
+  raw_lon <- trimws(as.character(x[[coords[1]]]))
+  raw_lat <- trimws(as.character(x[[coords[2]]]))
+  lon <- suppressWarnings(as.numeric(raw_lon))
+  lat <- suppressWarnings(as.numeric(raw_lat))
+  unread <- (is.na(lon) & !is.na(raw_lon) & nzchar(raw_lon)) | (is.na(lat) & !is.na(raw_lat) & nzchar(raw_lat))
+  if (any(unread)) {
+    cli::cli_abort(c(
+      "{.arg {arg}} has {sum(unread)} coordinate{?s} that {?is/are} not a number, in row{?s} {head(which(unread), 10)}.",
+      "i" = "Coordinates must be decimal degrees with a point, such as {.val -72.7012}."
+    ))
+  }
   missing <- is.na(lon) | is.na(lat)
   if (any(abs(lon[!missing]) > 180 | abs(lat[!missing]) > 90)) {
-    cli::cli_abort("{.arg {arg}} has coordinates outside longitude -180..180 or latitude -90..90. Are {.field {coords}} in that order?")
+    cli::cli_abort("{.arg {arg}} has coordinates outside longitude -180..180 or latitude -90..90. Check {.field {coords}} are longitude, then latitude.")
   }
   lon[missing] <- 0
   lat[missing] <- 0
+  if (!length(lon)) return(list(geom = sf::st_sfc(crs = 4326), missing = logical()))
   g <- sf::st_as_sf(data.frame(lon = lon, lat = lat), coords = c("lon", "lat"), crs = 4326)
   list(geom = sf::st_geometry(g), missing = missing)
 }

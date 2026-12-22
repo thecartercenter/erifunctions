@@ -62,7 +62,7 @@ test_that("bad inputs are refused with a clear message", {
   u3 <- u
   u3$lat[3] <- NA
   expect_error(eri_link_by_gps(forms, u3, unit_id = "unit"), "no location")
-  expect_error(eri_link_by_gps(data.frame(lon = 18.45, lat = 100), u, unit_id = "unit"), "in that order")
+  expect_error(eri_link_by_gps(data.frame(lon = 18.45, lat = 100), u, unit_id = "unit"), "longitude, then latitude")
   expect_error(eri_link_by_gps(forms, u, unit_id = "unit", form_coords = c("x", "y")), "longitude and latitude")
   forms$gps_unit <- "x"
   expect_error(eri_link_by_gps(forms, u, unit_id = "unit"), "already has")
@@ -86,4 +86,18 @@ test_that("factor coordinates are read as numbers, and s2 is used even when swit
   lk2 <- eri_link_by_gps(data.frame(lon = 10, lat = 60), u2, unit_id = "unit")
   expect_equal(lk2$links$gps_unit, "east")
   expect_false(sf::sf_use_s2())
+})
+
+test_that("no forms gives a character status; unreadable or swapped coordinates are flagged", {
+  u <- .link_units()
+  lk <- eri_link_by_gps(data.frame(lon = numeric(), lat = numeric()), u, unit_id = "unit")
+  expect_type(lk$links$gps_status, "character")
+  expect_equal(nrow(lk$multiple), 0L)
+  # Text coordinates as ODK exports them: blank is missing, a comma decimal is refused.
+  ok <- eri_link_by_gps(data.frame(lon = c("-72.7001", ""), lat = c("18.4501", "")), u, unit_id = "unit")
+  expect_equal(ok$links$gps_status, c("linked", "no_gps"))
+  expect_error(eri_link_by_gps(data.frame(lon = "-72,7001", lat = "18,4501"), u, unit_id = "unit"),
+               "not a number")
+  expect_warning(eri_link_by_gps(data.frame(lon = 18.4501, lat = -72.7001), u, unit_id = "unit"),
+                 "longitude first")
 })
