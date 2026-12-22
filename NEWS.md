@@ -1,3 +1,15 @@
+# erifunctions (development version)
+
+## Exact and design-based prevalence bounds (#413)
+
+`eri_prev_ci(x, n)` gives the exact (Clopper-Pearson) bound for a prevalence, one-sided by default
+as the LF surveys report it, and accepts an effective n. `eri_prev_bounds(design, y)` gives bounds
+for a weighted prevalence from a `survey` design: Korn-Graubard with the effective n capped at the
+number tested (so a design with very few positives cannot give a tighter bound than a simple random
+sample), exact on the Kish effective n, and exact on the Kish n deflated by an assumed ICC. Both
+reproduce the bounds in the Miragoâne PVS final report. `eri_prev_bounds()` needs the `survey`
+package, now a suggested dependency.
+
 # erifunctions 0.10.0
 
 ## Action needed: ODK downloads keep every value as text (#407)

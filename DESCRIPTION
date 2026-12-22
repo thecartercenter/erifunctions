@@ -55,6 +55,7 @@ Suggests:
     rmarkdown,
     rstudioapi,
     spelling,
+    survey,
     terra,
     testthat (>= 3.0.0),
     tidygeocoder,
