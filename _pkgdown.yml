@@ -244,6 +244,7 @@ reference:
   - list_odk_projects
   - list_odk_forms
   - download_odk_form
+  - eri_odk_form_versions
   - download_form_attachments
   - eri_odk_bulk_users
   - list_all_odk_app_users
