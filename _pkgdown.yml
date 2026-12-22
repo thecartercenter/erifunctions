@@ -252,13 +252,15 @@ reference:
 
 - title: Spatial
   desc: >
-    Admin boundaries, LandScan population, spatial joins, and reconciling free-text place names
+    Admin boundaries, LandScan population, spatial joins, linking survey forms to sampled units by
+    GPS, and reconciling free-text place names
     (eri_spatial_reconcile) to admin units.
   contents:
   - eri_spatial_load
   - eri_spatial_upload
   - eri_spatial_promote
   - eri_spatial_join
+  - eri_link_by_gps
   - eri_spatial_reconcile
   - eri_spatial_pop
   - eri_bbox_expand

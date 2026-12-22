@@ -1,5 +1,12 @@
 # erifunctions (development version)
 
+## Link survey forms to sampled units by GPS (#425)
+
+`eri_link_by_gps()` links each survey form to the nearest sampled unit when it is within `max_dist`
+metres (default 50), and gives the distance. It lists forms with no unit close enough or no GPS, and
+units with more than one form, for review; it does not choose between them. Part of the LF survey
+pipeline (ADR-0029).
+
 ## ODK downloads keep every value as text (#407)
 
 `download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
