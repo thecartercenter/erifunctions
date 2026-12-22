@@ -17,6 +17,16 @@
     .eri_analyst_id       = function(...) "test.user",
     .package = "erifunctions", .env = env
   )
+  uploads$on_azure <- character()
+  uploads$deleted <- character()
+  local_mocked_bindings(
+    storage_file_exists = function(con, path, ...) path %in% uploads$on_azure,
+    delete_storage_file = function(con, path, ...) {
+      uploads$deleted <- c(uploads$deleted, path)
+      invisible(NULL)
+    },
+    .package = "AzureStor", .env = env
+  )
   list(path = tmp, uploads = uploads)
 }
 
@@ -237,4 +247,50 @@ test_that("eri_osm_buildings reads buildings with version and edit time, inside 
   all_b <- suppressMessages(eri_osm_buildings(osm))
   expect_equal(nrow(all_b), 3L)
   expect_error(eri_osm_buildings("missing.osm.pbf"), "existing")
+})
+
+test_that("a label already recorded on Azure from another clone is refused", {
+  pj <- .draw_project()
+  pj$uploads$on_azure <- "research/test_proj/sampling/phase1/draw.yaml"
+  expect_error(suppressMessages(eri_draw_srs(.unit_frame(), n = 5, id = "unit", label = "phase1", seed = 1,
+                                             path = pj$path)),
+               "already exists on Azure")
+  expect_false(dir.exists(file.path(pj$path, "sampling", "phase1")))
+})
+
+test_that("a save that fails partway removes what it wrote", {
+  pj <- .draw_project()
+  n <- 0L
+  local_mocked_bindings(
+    .eri_blob_write = function(con, src, dest, ...) {
+      n <<- n + 1L
+      if (n == 2L) stop("network dropped")
+      invisible(NULL)
+    },
+    .package = "erifunctions"
+  )
+  expect_error(suppressMessages(eri_draw_srs(.unit_frame(), n = 5, id = "unit", label = "flaky", seed = 1,
+                                             path = pj$path)),
+               "was not saved")
+  expect_identical(pj$uploads$deleted, "research/test_proj/sampling/flaky/frame.parquet")
+  expect_false(dir.exists(file.path(pj$path, "sampling", "flaky")))
+  expect_length(yaml::read_yaml(file.path(pj$path, "research.yaml"))$draws, 0L)
+})
+
+test_that("missing strata, ids or clusters are refused, and a constant rule is accepted", {
+  fr <- .unit_frame()
+  fr$area[3] <- NA
+  expect_error(eri_draw_srs(fr, n = 2, id = "unit", strata = "area", label = "x", seed = 1, dry_run = TRUE),
+               "no stratum")
+  # Not refused when the row without a stratum is not eligible.
+  ok <- suppressMessages(eri_draw_srs(fr, n = 2, id = "unit", strata = "area", eligible = !is.na(area),
+                                      label = "x", seed = 1, dry_run = TRUE))
+  expect_equal(nrow(ok), 4L)
+  fr <- .unit_frame()
+  fr$barrio[5] <- NA
+  expect_error(eri_draw_clusters(fr, cluster = "barrio", n_clusters = 2, label = "x", seed = 1, dry_run = TRUE),
+               "missing values")
+  all_in <- suppressMessages(eri_draw_srs(.unit_frame(), n = 3, id = "unit", eligible = TRUE, label = "x",
+                                          seed = 1, dry_run = TRUE))
+  expect_equal(nrow(all_in), 3L)
 })

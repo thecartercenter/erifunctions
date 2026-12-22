@@ -202,7 +202,7 @@ eri_draw_read <- function(label, path = getwd()) {
   eligible <- if (is.null(rule)) rep(TRUE, nrow(frame)) else {
     from_quo <- rlang::eval_tidy(eligible_quo, data = .eri_draw_as_df(frame))
     from_text <- tryCatch(.eri_draw_eval_rule(rule, frame), error = function(e) NULL)
-    if (!identical(as.logical(from_quo) %in% TRUE, from_text)) {
+    if (!identical(rep_len(as.logical(from_quo) %in% TRUE, nrow(frame)), from_text)) {
       cli::cli_abort(c(
         "The eligibility rule must use only the frame's columns and literal values.",
         "i" = "It is saved as text ({.code {rule}}) and must give the same rows when re-read."
@@ -269,6 +269,9 @@ eri_draw_read <- function(label, path = getwd()) {
 .eri_draw_core <- function(frame, spec, ok) {
   df <- .eri_draw_as_df(frame)
   stratum <- if (is.null(spec$strata)) rep("(all)", nrow(df)) else as.character(df[[spec$strata]])
+  if (anyNA(stratum[ok])) {
+    cli::cli_abort("{sum(is.na(stratum[ok]))} eligible row{?s} {?has/have} no stratum in {.field {spec$strata}}. Give every eligible row a stratum, or make those rows ineligible.")
+  }
   strata <- sort(unique(stratum[ok]), method = "radix")
   n_for <- function(n_spec, h) {
     if (!is.null(n_spec$by)) {
@@ -382,6 +385,9 @@ eri_draw_read <- function(label, path = getwd()) {
   cols <- c(spec$id, spec$cluster, spec$strata, if (!identical(spec$size, ".units")) spec$size)
   missing <- setdiff(cols, names(frame))
   if (length(missing)) cli::cli_abort("{.arg frame} has no column{?s} {.field {missing}}.")
+  for (col in c(spec$id, spec$cluster)) {
+    if (anyNA(.eri_draw_as_df(frame)[[col]])) cli::cli_abort("Column {.field {col}} has missing values; every unit and cluster needs an id.")
+  }
   if (!is.null(spec$id) && anyDuplicated(.eri_draw_as_df(frame)[[spec$id]])) {
     cli::cli_abort("Unit ids in {.field {spec$id}} are not unique.")
   }
@@ -480,16 +486,39 @@ eri_draw_read <- function(label, path = getwd()) {
 
   con <- .eri_research_con(data_con)
   azure_dir <- paste0(manifest$azure_path, "sampling/", record$label, "/")
-  .eri_create_azure_dir(con, azure_dir)
-  for (f in c(record$frame$file, record$units$file, "draw.yaml")) {
-    .eri_blob_write(con, file.path(stage, f), paste0(azure_dir, f))
+  # Another clone may have recorded this label already: never write over a draw on Azure.
+  if (isTRUE(AzureStor::storage_file_exists(con, paste0(azure_dir, "draw.yaml")))) {
+    cli::cli_abort(c(
+      "Draw {.val {record$label}} already exists on Azure at {.path {azure_dir}}.",
+      "i" = "Someone recorded it from another copy of the project. Pull it, or give this draw a new label."
+    ))
   }
 
+  # Upload, copy into the project and register as one step: on any failure, remove what was
+  # written so nothing half-recorded is left and the label can be tried again.
+  files <- c(record$frame$file, record$units$file, "draw.yaml")
   dest <- file.path(path, "sampling", record$label)
-  dir.create(dest, recursive = TRUE)
-  ok <- file.copy(file.path(stage, c(record$frame$file, record$units$file, "draw.yaml")), dest)
-  if (!all(ok)) cli::cli_abort("Uploaded draw {.val {record$label}}, but could not copy it to {.path {dest}}.")
+  uploaded <- character()
+  tryCatch({
+    .eri_create_azure_dir(con, azure_dir)
+    for (f in files) {
+      .eri_blob_write(con, file.path(stage, f), paste0(azure_dir, f))
+      uploaded <- c(uploaded, paste0(azure_dir, f))
+    }
+    dir.create(dest, recursive = TRUE)
+    if (!all(file.copy(file.path(stage, files), dest))) stop("could not copy the files to ", dest)
+    .eri_draw_register(manifest, record, azure_dir, path)
+  }, error = function(e) {
+    for (u in uploaded) try(AzureStor::delete_storage_file(con, u, confirm = FALSE), silent = TRUE)
+    unlink(dest, recursive = TRUE)
+    cli::cli_abort(c("Draw {.val {record$label}} was not saved: {conditionMessage(e)}",
+                     "i" = "Nothing was kept. The same label can be used again."))
+  })
+  cli::cli_alert_success("Draw {.val {record$label}} saved to {.path {dest}} and {.path {azure_dir}}.")
+  invisible(dest)
+}
 
+.eri_draw_register <- function(manifest, record, azure_dir, path) {
   manifest$draws <- c(manifest$draws %||% list(), list(list(
     label      = record$label,
     phase      = record$phase,
@@ -501,8 +530,6 @@ eri_draw_read <- function(label, path = getwd()) {
     created_by = record$created_by
   )))
   .eri_research_write_manifest(manifest, path)
-  cli::cli_alert_success("Draw {.val {record$label}} saved to {.path {dest}} and {.path {azure_dir}}.")
-  invisible(dest)
 }
 
 #### Building frame from OpenStreetMap ####
@@ -579,7 +606,7 @@ eri_osm_buildings <- function(pbf, boundary = NULL) {
   attr(res, "eri_source") <- list(
     file           = basename(pbf),
     md5            = unname(tools::md5sum(pbf)),
-    newest_edit    = if (nrow(res)) max(res$osm_timestamp, na.rm = TRUE) else NA_character_,
+    newest_edit    = if (any(!is.na(res$osm_timestamp))) max(res$osm_timestamp, na.rm = TRUE) else NA_character_,
     gdal           = unname(sf::sf_extSoftVersion()["GDAL"]),
     built_at       = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
     boundary_units = if (is.null(boundary)) NULL else nrow(boundary)

@@ -43,8 +43,10 @@ seeded, recorded draw out) and are not built around one design.
 
    Anyone can read them without R. `research.yaml` lists each draw under `draws:`.
 3. **A draw is never overwritten.** A label is used once per project, and a new draw takes a new
-   label. The files are uploaded before they are written into the project, so a failed upload
-   leaves nothing behind and the label can be tried again.
+   label. The check covers the local project and Azure, so a draw recorded from another copy of
+   the project is not replaced. The upload, the copy into the project and the `research.yaml`
+   entry happen as one step: if any part fails, what was written is removed, so nothing is left
+   half-recorded and the label can be tried again.
 4. **Reproducible by construction.**
    - The draw runs under a fixed RNG (Mersenne-Twister, Inversion, Rejection) set from the seed,
      without disturbing the caller's random state.
