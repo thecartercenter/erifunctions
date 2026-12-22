@@ -18,7 +18,7 @@ eri_link_by_gps(
 \item{forms}{Survey forms: an \code{sf} point object, or a data frame with longitude and latitude
 columns named in \code{form_coords}.}
 
-\item{units}{Sampled units, such as the units of a recorded draw (\code{eri_draw_read()}): an \code{sf}
+\item{units}{Sampled units, such as the units of a recorded draw (\code{\link[=eri_draw_read]{eri_draw_read()}}): an \code{sf}
 point object, or a data frame with the columns named in \code{unit_coords}. Every unit needs a
 location and a unique id.}
 

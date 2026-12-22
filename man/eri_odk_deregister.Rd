@@ -33,6 +33,7 @@ Other ODK Central functions:
 \code{\link{download_form_attachments}()},
 \code{\link{download_odk_form}()},
 \code{\link{eri_odk_bulk_users}()},
+\code{\link{eri_odk_form_versions}()},
 \code{\link{eri_odk_list_registered}()},
 \code{\link{eri_odk_purge}()},
 \code{\link{eri_odk_register}()},

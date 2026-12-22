@@ -9,7 +9,7 @@
 #'
 #' @param forms Survey forms: an `sf` point object, or a data frame with longitude and latitude
 #'   columns named in `form_coords`.
-#' @param units Sampled units, such as the units of a recorded draw (`eri_draw_read()`): an `sf`
+#' @param units Sampled units, such as the units of a recorded draw ([eri_draw_read()]): an `sf`
 #'   point object, or a data frame with the columns named in `unit_coords`. Every unit needs a
 #'   location and a unique id.
 #' @param unit_id `chr` Column of `units` that identifies a unit.
