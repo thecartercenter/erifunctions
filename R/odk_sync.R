@@ -20,6 +20,11 @@
 #' repeat table already in `raw/` that this pull did not return is deleted too,
 #' so no orphaned child survives pointing at submissions that no longer exist.
 #'
+#' Every column of the raw Parquet tables is text, exactly as ODK Central
+#' exported it (see [download_odk_form()], #407): coded answers and barcodes keep
+#' their leading zeros. Cast counts, coordinates and dates (`SubmissionDate`)
+#' after reading a raw table, before doing arithmetic or comparing them.
+#'
 #' @param project_id `int` ODK Central project ID.
 #' @param form_id `str` ODK Central form ID (xmlFormId).
 #' @param con `odk_connection` or `NULL` ODK connection from [init_odk_connection()].

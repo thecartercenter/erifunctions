@@ -59,6 +59,12 @@ point 4 (amended by ADR-0019), a zero-row parent clears the whole set: any
 repeat table already in \verb{raw/} that this pull did not return is deleted too,
 so no orphaned child survives pointing at submissions that no longer exist.
 }
+\details{
+Every column of the raw Parquet tables is text, exactly as ODK Central
+exported it (see \code{\link[=download_odk_form]{download_odk_form()}}, #407): coded answers and barcodes keep
+their leading zeros. Cast counts, coordinates and dates (\code{SubmissionDate})
+after reading a raw table, before doing arithmetic or comparing them.
+}
 \examples{
 \dontrun{
 con      <- init_odk_connection()

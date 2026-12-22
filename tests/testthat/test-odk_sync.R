@@ -374,11 +374,13 @@ test_that("download_form_attachments works without other_vars and with a '/' for
     },
     .package = "httr"
   )
+  dl_args <- NULL
   testthat::local_mocked_bindings(
-    download_odk_form = function(...) tibble::tibble(
-      pic = "img1.jpg", `meta-instanceID` = "uuid:1",
-      AttachmentsExpected = 1, AttachmentsPresent = 1
-    ),
+    download_odk_form = function(...) {
+      dl_args <<- list(...)
+      tibble::tibble(pic = "img1.jpg", `meta-instanceID` = "uuid:1",
+                     AttachmentsExpected = 1, AttachmentsPresent = 1)
+    },
     .odk_check_response = function(...) list(list(name = "img1.jpg", exists = TRUE)),
     .package = "erifunctions"
   )
@@ -391,6 +393,8 @@ test_that("download_form_attachments works without other_vars and with a '/' for
   expect_true(all(grepl("/forms/Edo%2FEbonyiForm/submissions/", seen_urls, fixed = TRUE)))
   expect_true(file.exists(file.path(dir, "img1.jpg")))   # no .jpg.jpeg (#391)
   expect_equal(out$file_name, "img1.jpg")
+  # Guessed types (#407): a numeric `condition` and the returned counts stay numeric.
+  expect_identical(dl_args$col_types, "guess")
 })
 
 test_that("download_form_attachments skips never-uploaded files and never saves error bodies (#393)", {
