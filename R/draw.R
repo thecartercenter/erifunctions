@@ -200,6 +200,7 @@ eri_draw_read <- function(label, path = getwd()) {
 
   rule <- if (rlang::quo_is_null(eligible_quo)) NULL else rlang::quo_text(eligible_quo)
   eligible <- if (is.null(rule)) rep(TRUE, nrow(frame)) else {
+    .eri_draw_check_rule(rlang::quo_get_expr(eligible_quo), names(frame))
     from_quo <- rlang::eval_tidy(eligible_quo, data = .eri_draw_as_df(frame))
     from_text <- tryCatch(.eri_draw_eval_rule(rule, frame), error = function(e) NULL)
     if (!identical(rep_len(as.logical(from_quo) %in% TRUE, nrow(frame)), from_text)) {
@@ -272,7 +273,14 @@ eri_draw_read <- function(label, path = getwd()) {
   if (anyNA(stratum[ok])) {
     cli::cli_abort("{sum(is.na(stratum[ok]))} eligible row{?s} {?has/have} no stratum in {.field {spec$strata}}. Give every eligible row a stratum, or make those rows ineligible.")
   }
+  if (!any(ok)) {
+    cli::cli_abort("No unit can be drawn: every row is ineligible or was drawn in an excluded draw.")
+  }
   strata <- sort(unique(stratum[ok]), method = "radix")
+  gone <- setdiff(sort(unique(stratum[!is.na(stratum)]), method = "radix"), strata)
+  if (!is.null(spec$strata) && length(gone)) {
+    cli::cli_abort("Stratum {.val {gone}} {?has/have} no unit left to draw (all ineligible or excluded). Drop {?it/them} from the frame or the design first.")
+  }
   n_for <- function(n_spec, h) {
     if (!is.null(n_spec$by)) {
       if (!h %in% names(n_spec$by)) cli::cli_abort("No sample size given for stratum {.val {h}}.")
@@ -336,7 +344,11 @@ eri_draw_read <- function(label, path = getwd()) {
         cli::cli_abort("Stratum {.val {h}} has {sum(m > 0)} cluster{?s} with a size above 0, fewer than the {n_h} asked for.")
       }
       pik <- sampling::inclusionprobabilities(m, n_h)
-      s <- sampling::UPsystematic(pik)
+      # UPsystematic() returns pik itself for units within 1e-6 of 0 or 1: those near 1 are taken.
+      s <- as.integer(sampling::UPsystematic(pik) > 1 - 1e-6)
+      if (sum(s) != n_h) {
+        cli::cli_abort("The PPS draw in stratum {.val {h}} gave {sum(s)} cluster{?s}, not {n_h}. Please report this with the frame.")
+      }
     }
     pick_cl <- c(pick_cl, ids[s == 1])
     prob_cl <- c(prob_cl, pik[s == 1])
@@ -391,6 +403,13 @@ eri_draw_read <- function(label, path = getwd()) {
   if (!is.null(spec$id) && anyDuplicated(.eri_draw_as_df(frame)[[spec$id]])) {
     cli::cli_abort("Unit ids in {.field {spec$id}} are not unique.")
   }
+  if (inherits(frame, "sf")) {
+    nm <- setdiff(names(frame), attr(frame, "sf_column"))
+    clash <- nm[duplicated(tolower(nm)) | tolower(nm) == "fid"]
+    if (length(clash)) {
+      cli::cli_abort("An {.cls sf} frame is saved as GeoPackage, which cannot keep column{?s} {.field {clash}} (a column named {.field fid}, or names that differ only in case). Rename {?it/them} first.")
+    }
+  }
   reserved <- intersect(names(frame), c(".eligible", ".excluded", "incl_prob", "incl_prob_cluster",
                                         "incl_prob_within", "draw_label", "draw_order"))
   if (length(reserved)) cli::cli_abort("{.arg frame} already has column{?s} {.field {reserved}}, which a draw adds.")
@@ -420,9 +439,45 @@ eri_draw_read <- function(label, path = getwd()) {
   if (inherits(units, "sf")) units else tibble::as_tibble(units)
 }
 
-# Evaluate a saved rule with only the frame's columns and base R in scope.
+# The functions an eligibility rule may call. A rule is read back from draw.yaml, which anyone with
+# write access to the project on Azure could edit, so only these run (#437 review).
+.eri_draw_rule_functions <- c(
+  "&", "|", "!", "&&", "||", "(", "==", "!=", "<", "<=", ">", ">=", "%in%", "+", "-", "*", "/",
+  "is.na", "c", "nchar", "tolower", "toupper", "trimws", "startsWith", "endsWith", "grepl", "abs",
+  "round", "floor", "ceiling", "as.numeric", "as.integer", "as.character", "ifelse"
+)
+
+.eri_draw_check_rule <- function(expr, cols) {
+  bad <- character()
+  walk <- function(e) {
+    if (is.call(e)) {
+      fn <- e[[1]]
+      if (!is.symbol(fn) || !as.character(fn) %in% .eri_draw_rule_functions) bad <<- c(bad, deparse(fn)[1])
+      for (a in as.list(e)[-1]) if (!missing(a)) walk(a)
+    } else if (is.symbol(e)) {
+      nm <- as.character(e)
+      if (nzchar(nm) && !nm %in% c(cols, "T", "F")) bad <<- c(bad, nm)
+    } else if (!(is.atomic(e) && length(e) <= 1L)) {
+      bad <<- c(bad, class(e)[1])
+    }
+  }
+  walk(expr)
+  if (length(bad)) {
+    allowed <- .eri_draw_rule_functions
+    cli::cli_abort(c(
+      "The eligibility rule may use only the frame's columns, literal values and simple functions.",
+      "x" = "Not allowed: {.code {unique(bad)}}.",
+      "i" = "Allowed functions: {.code {allowed}}."
+    ))
+  }
+  invisible(TRUE)
+}
+
+# Evaluate a saved rule with only the frame's columns and the allowed functions in scope.
 .eri_draw_eval_rule <- function(rule, frame) {
-  out <- rlang::eval_tidy(rlang::parse_expr(rule), data = .eri_draw_as_df(frame), env = baseenv())
+  expr <- rlang::parse_expr(rule)
+  .eri_draw_check_rule(expr, names(frame))
+  out <- rlang::eval_tidy(expr, data = .eri_draw_as_df(frame), env = baseenv())
   if (!is.logical(out) || !(length(out) %in% c(1L, nrow(frame)))) {
     cli::cli_abort("The eligibility rule must give TRUE or FALSE for each row.")
   }

@@ -52,8 +52,10 @@ seeded, recorded draw out) and are not built around one design.
      without disturbing the caller's random state.
    - Strata are processed in a locale-independent sorted order, and clusters and units in frame
      order.
-   - The eligibility rule may use only the frame's columns and literal values. It is checked at
-     draw time by re-reading the saved text.
+   - The eligibility rule may use only the frame's columns, literal values and a short list of
+     comparison, logical, arithmetic and string functions. It is checked at draw time by re-reading
+     the saved text. Its parsed form is checked against that list before it is run, at draw time and
+     at replay, because `draw.yaml` can be edited by anyone with write access to the project.
    - `eri_draw_replay()` re-evaluates the rule on the snapshot, draws again and checks that the same
      units come out with the same probabilities.
 5. **Multi-phase designs** pass `exclude =` the labels of earlier draws. Their units are not eligible,

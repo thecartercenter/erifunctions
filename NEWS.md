@@ -37,6 +37,8 @@ so the design can always be re-derived:
   `eri_draw_read()` reads a draw back.
 - A later phase passes `exclude =` the earlier draws' labels, so a redraw takes only units not drawn
   before, and each phase's eligible frame is kept.
+- The `eligible =` rule may use the frame's columns, literal values and simple functions (`==`,
+  `%in%`, `is.na()`, `grepl()`, ...). Anything else is refused, at draw time and at replay.
 - `eri_osm_buildings()` turns an OpenStreetMap extract into a building frame inside a study area,
   keeping each building's OSM version and edit time.
 

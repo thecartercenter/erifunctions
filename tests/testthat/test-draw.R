@@ -339,3 +339,44 @@ test_that(".eri_osm_utc writes edit times as UTC ISO 8601", {
   expect_identical(.eri_osm_utc(c("2025-06-01T10:00:00Z", "2024/02/01 10:00:00", NA)),
                    c("2025-06-01T10:00:00Z", "2024-02-01T10:00:00Z", NA))
 })
+
+test_that("a draw with nothing to draw, or an emptied stratum, is refused", {
+  fr <- .unit_frame()
+  expect_error(suppressMessages(eri_draw_srs(fr, n = 2, id = "unit", eligible = kind == "none",
+                                             label = "e0", seed = 1, dry_run = TRUE)),
+               "No unit can be drawn")
+  expect_error(suppressMessages(eri_draw_srs(fr, n = c(urban = 2, rural = 2), id = "unit",
+                                             strata = "area", eligible = area == "urban",
+                                             label = "e1", seed = 1, dry_run = TRUE)),
+               "no unit left to draw")
+})
+
+test_that("an eligibility rule may call only allowed functions, at draw time and at replay", {
+  fr <- .unit_frame()
+  expect_error(suppressMessages(eri_draw_srs(fr, n = 2, id = "unit", eligible = nchar(Sys.getenv("HOME")) > 0,
+                                             label = "r0", seed = 1, dry_run = TRUE)),
+               "Not allowed")
+  pj <- .draw_project()
+  suppressMessages(eri_draw_srs(fr, n = 4, id = "unit", eligible = kind != "shop", label = "r1",
+                                seed = 2, path = pj$path))
+  y <- file.path(pj$path, "sampling", "r1", "draw.yaml")
+  rec <- yaml::read_yaml(y)
+  rec$eligibility$rule <- "{ cat('ran', file = stderr()); TRUE }"
+  yaml::write_yaml(rec, y)
+  expect_error(suppressMessages(eri_draw_replay("r1", path = pj$path)), "Not allowed")
+})
+
+test_that("an sf frame with a fid column or names that differ only in case is refused", {
+  fr <- .unit_frame()
+  fr$lon <- -71 + seq_len(nrow(fr)) / 1000
+  fr$lat <- 18 + seq_len(nrow(fr)) / 1000
+  frs <- sf::st_as_sf(fr, coords = c("lon", "lat"), crs = 4326)
+  f1 <- frs
+  f1$fid <- 1
+  expect_error(suppressMessages(eri_draw_srs(f1, n = 2, id = "unit", label = "g1", seed = 1, dry_run = TRUE)),
+               "GeoPackage")
+  f2 <- frs
+  f2$Kind <- "x"
+  expect_error(suppressMessages(eri_draw_srs(f2, n = 2, id = "unit", label = "g2", seed = 1, dry_run = TRUE)),
+               "GeoPackage")
+})
