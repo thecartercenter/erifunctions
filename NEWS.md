@@ -17,8 +17,17 @@ and an empty cell is the only missing value. Cast the columns you need after dow
 `as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
 
 This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
-sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first. `download_form_attachments()` is unchanged: it still
-reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
+sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first.
+`download_form_attachments()` is unchanged: it still reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
+
+## Pull only the files you need from a shared folder (#415)
+
+`eri_research_pull()` has a `pattern` argument, a regular expression matched against each file's name.
+Only the matching files are pulled and recorded in `research.yaml`, so a project that needs one form's
+tables from a shared raw folder no longer pulls every other form in it. The record keeps the pattern,
+and pulls of the same folder with different patterns are recorded separately. A file belongs to the
+pull that last wrote it, so pulling it again with another pattern moves it to the newer record, and
+`eri_research_status(check_remote = TRUE)` checks each record against its own files only.
 
 # erifunctions 0.9.56
 
