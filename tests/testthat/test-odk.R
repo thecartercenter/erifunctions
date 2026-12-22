@@ -158,3 +158,30 @@ test_that("ODK connection returns odk_connection object with real credentials", 
   expect_true(nchar(con$token) > 0)
   expect_true(nchar(con$expires_at) > 0)
 })
+
+test_that(".odk_read_export_csv keeps exported values as text by default (#407)", {
+  p <- withr::local_tempfile(fileext = ".csv")
+  rows <- c("barcode,village_code,note,SubmissionDate",
+            paste0("00712,", 1:1500 %% 9, ",,2026-10-16T10:00:00.000Z"))
+  rows <- c(rows, "00713,09,late value,2026-10-27T10:00:00.000Z", "00714,3,NA,2026-10-27T11:00:00.000Z")
+  writeLines(rows, p)
+
+  out <- .odk_read_export_csv(p)
+  expect_true(all(vapply(out, is.character, logical(1))))
+  expect_identical(out$barcode[1], "00712")
+  expect_identical(out$village_code[1501], "09")
+  # A column blank in its first 1,000+ rows keeps its later values.
+  expect_identical(out$note[1501], "late value")
+  expect_true(is.na(out$note[1]))
+  # Only an empty cell is missing; a typed answer "NA" stays text.
+  expect_identical(out$note[1502], "NA")
+})
+
+test_that(".odk_read_export_csv guesses from every row when asked (#407)", {
+  p <- withr::local_tempfile(fileext = ".csv")
+  writeLines(c("count,note", paste0(1:1500, ","), "1501,late value"), p)
+  out <- .odk_read_export_csv(p, col_types = "guess")
+  expect_type(out$count, "double")
+  expect_identical(out$note[1501], "late value")
+  expect_error(.odk_read_export_csv(p, col_types = "numbers"))
+})

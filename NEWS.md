@@ -1,5 +1,17 @@
 # erifunctions (development version)
 
+## ODK downloads keep every value as text (#407)
+
+`download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
+barcodes lost their leading zeros (`"007"` became `7`), and a column whose first rows were blank
+could come back as all `NA`. It now reads every column as text, exactly as ODK Central exported it,
+and an empty cell is the only missing value. Cast the columns you need after downloading, for example
+`as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
+
+This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
+sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first. `download_form_attachments()` is unchanged: it still
+reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
+
 ## Recorded sampling draws and OpenStreetMap building frames (#424, ADR-0030)
 
 Draw a survey sample through erifunctions and it is saved with the research project when it is made,
