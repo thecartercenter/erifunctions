@@ -1,4 +1,16 @@
-# erifunctions (development version)
+# erifunctions 0.10.0
+
+## Action needed: ODK downloads keep every value as text (#407)
+
+`download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
+barcodes lost their leading zeros (`"007"` became `7`), and a column whose first rows were blank
+could come back as all `NA`. It now reads every column as text, exactly as ODK Central exported it,
+and an empty cell is the only missing value. Cast the columns you need after downloading, for example
+`as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
+
+This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
+sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first.
+`download_form_attachments()` is unchanged: it still reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
 
 ## Link survey forms to sampled units by GPS (#425)
 
@@ -14,18 +26,6 @@ it gives the publish date, the number of questions and the number of submissions
 says which questions were added, removed or changed type from one version to the next. Use it when a
 form changed during fieldwork, to see which records were collected with which questions. Submissions
 on a version missing from the published list (for example a draft) are counted and flagged.
-
-## ODK downloads keep every value as text (#407)
-
-`download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
-barcodes lost their leading zeros (`"007"` became `7`), and a column whose first rows were blank
-could come back as all `NA`. It now reads every column as text, exactly as ODK Central exported it,
-and an empty cell is the only missing value. Cast the columns you need after downloading, for example
-`as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
-
-This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
-sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first.
-`download_form_attachments()` is unchanged: it still reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
 
 ## Pull only the files you need from a shared folder (#415)
 
