@@ -1,3 +1,13 @@
+# erifunctions (development version)
+
+## One rule for the final antigen result (#409)
+
+`eri_lf_ag_final()` turns a first antigen test (QFAT, FTS) and its retest into one final result:
+positive, negative, invalid, pending (a retest is due), missing or inconsistent. The default rule,
+`"retest_invalid"`, is the one the TAS results forms use: an invalid first test is replaced by the
+retest. `"confirm_positive"` confirms a positive first test with the retest. `eri_lf_ag_rules()`
+shows each rule as a table, and you can pass your own. A value the rule doesn't know stops the recode.
+
 # erifunctions 0.10.0
 
 ## Action needed: ODK downloads keep every value as text (#407)

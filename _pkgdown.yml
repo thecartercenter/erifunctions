@@ -346,6 +346,14 @@ reference:
   - eri_draw_read
   - eri_draw_replay
 
+- title: LF survey analysis
+  desc: >
+    The steps every LF survey shares, from test results to the WHO decision (ADR-0029): the final
+    antigen result, linking and de-duplicating records, prevalence bounds and the TAS and EMS rules.
+  contents:
+  - eri_lf_ag_final
+  - eri_lf_ag_rules
+
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
     Share files via SharePoint, post notifications to Teams, and file/triage the team's internal
