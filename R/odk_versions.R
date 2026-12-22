@@ -68,18 +68,19 @@ eri_odk_form_versions <- function(
   fields <- if (length(fields)) dplyr::bind_rows(fields) else
     tibble::tibble(version = character(), path = character(), type = character(), select_multiple = logical())
 
-  # Page through the OData feed, reading only each submission's id and system fields.
+  # Page through the OData feed, reading only each submission's id and system fields. Follow
+  # Central's @odata.nextLink: its $skiptoken is a cursor, so submissions arriving mid-audit do not
+  # shift pages the way $skip would.
   sub_version <- character()
-  page <- 5000L
-  repeat {
-    subs <- get(paste0(form_path, ".svc/Submissions"),
-                query = list(`$select` = "__id,__system", `$top` = page, `$skip` = length(sub_version)),
-                what = "submission versions")
-    got <- vapply(subs$value %||% list(), function(s) {
+  next_url <- httr::modify_url(creds$url, path = paste0(form_path, ".svc/Submissions"),
+                               query = list(`$select` = "__id,__system", `$top` = 5000L))
+  while (!is.null(next_url)) {
+    resp <- httr::GET(url = next_url, config = httr::add_headers(Authorization = paste0("Bearer ", creds$auth)))
+    subs <- .odk_check_response(resp, "submission versions")
+    sub_version <- c(sub_version, vapply(subs$value %||% list(), function(s) {
       as.character(s$`__system`$formVersion %||% NA_character_)
-    }, character(1L))
-    sub_version <- c(sub_version, got)
-    if (length(got) < page) break
+    }, character(1L)))
+    next_url <- subs[["@odata.nextLink"]]
   }
   # A submission with no recorded form version is counted under "(unknown)", not dropped.
   sub_version[is.na(sub_version)] <- "(unknown)"

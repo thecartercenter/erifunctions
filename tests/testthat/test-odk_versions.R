@@ -79,9 +79,10 @@ test_that("a blank version string uses Central's ___ and is counted; the feed is
     .odk_check_response = function(resp, what) {
       u <- resp$url
       if (grepl("[.]svc/Submissions", u)) {
-        skip <- as.integer(sub(".*%24skip=([0-9]+).*", "\\1", u))
-        n <- if (skip == 0L) 5000L else 3L
-        return(list(value = rep(list(list(`__id` = "x", `__system` = list(formVersion = ""))), n)))
+        page2 <- grepl("skiptoken", u)
+        out <- list(value = rep(list(list(`__id` = "x", `__system` = list(formVersion = ""))), if (page2) 3L else 5000L))
+        if (!page2) out[["@odata.nextLink"]] <- "https://x/v1/projects/5/forms/f.svc/Submissions?%24skiptoken=abc"
+        return(out)
       }
       if (grepl("/versions/___/fields$", u)) return(list(list(path = "/a", type = "int")))
       if (grepl("/versions$", u)) return(list(list(version = "", publishedAt = "2026-10-10T09:00:00Z")))
