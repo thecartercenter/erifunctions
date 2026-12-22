@@ -1,3 +1,12 @@
+# erifunctions (development version)
+
+## Pull only the files you need from a shared folder (#415)
+
+`eri_research_pull()` has a `pattern` argument, a regular expression matched against each file's name.
+Only the matching files are pulled and recorded in `research.yaml`, so a project that needs one form's
+tables from a shared raw folder no longer pulls every other form in it. The record keeps the pattern,
+and pulls of the same folder with different patterns are recorded separately.
+
 # erifunctions 0.9.56
 
 ## Study CI uses the lockfile's R version (#430)

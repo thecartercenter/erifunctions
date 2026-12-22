@@ -283,6 +283,10 @@ eri_research_list <- function(data_con = NULL) {
 #' @param data_con Azure container object for the `data/` blob. If `NULL`, connects automatically.
 #' @param progress `lgl` If `TRUE`, show a per-file byte progress bar (use for a few large files,
 #'   e.g. a LandScan raster). Default `FALSE` uses one compact progress bar across all files.
+#' @param pattern `chr` or `NULL` A regular expression matched against each file's name (not its
+#'   folder). Only matching files are pulled and recorded, so a project that needs one form from a
+#'   shared raw folder does not also pull its siblings. `NULL` (default) pulls every file. A pull
+#'   with a pattern is recorded separately from a pull of the same folder with another pattern.
 #' @returns Character vector of local file paths downloaded (invisibly).
 #' @examples
 #' \dontrun{
@@ -295,6 +299,9 @@ eri_research_list <- function(data_con = NULL) {
 #'
 #' # Pull standard spatial reference files
 #' eri_research_pull(path = "spatial/dom_admin_boundaries")
+#'
+#' # Pull one form's tables (main table and repeats) from a shared raw folder
+#' eri_research_pull(path = "ht/lf/research/raw", pattern = "^miragoane_pvs_hh(-.*)?[.]parquet$")
 #' }
 #' @export
 eri_research_pull <- function(
@@ -305,8 +312,12 @@ eri_research_pull <- function(
     path        = NULL,
     dest        = NULL,
     data_con    = NULL,
-    progress    = FALSE
+    progress    = FALSE,
+    pattern     = NULL
 ) {
+  if (!is.null(pattern) && !(is.character(pattern) && length(pattern) == 1L && !is.na(pattern) && nzchar(pattern))) {
+    cli::cli_abort("{.arg pattern} must be a single regular expression, or {.code NULL}.")
+  }
   # Back-compat: before ADR-0012 the canonical channel was passed as `data_type`.
   # If only `data_type` is supplied, treat it as the channel (`data_source`) with
   # no measure, so legacy calls keep resolving to the same processed path.
@@ -366,6 +377,14 @@ eri_research_pull <- function(
     }
   }
 
+  if (!is.null(pattern)) {
+    file_names <- file_names[grepl(pattern, basename(file_names))]
+    if (length(file_names) == 0L) {
+      cli::cli_warn("No file at {.path {azure_path}} matches {.arg pattern} {.val {pattern}}.")
+      return(invisible(character(0L)))
+    }
+  }
+
   # Update-with-archival (issue #148): if a target file already exists locally, move the prior
   # version into <dest>/_archive/<timestamp>/ before overwriting, so an update is reversible and
   # snapshots/tags can still capture the superseded input.
@@ -392,7 +411,8 @@ eri_research_pull <- function(
 
   research_yaml <- file.path(getwd(), "research.yaml")
   if (file.exists(research_yaml)) {
-    .eri_research_record_pull(azure_path, local_paths, local_dest, research_yaml, archived_to = archived_to)
+    .eri_research_record_pull(azure_path, local_paths, local_dest, research_yaml, archived_to = archived_to,
+                              pattern = pattern)
   }
 
   cli::cli_alert_success(
@@ -402,7 +422,8 @@ eri_research_pull <- function(
 }
 
 #' @keywords internal
-.eri_research_record_pull <- function(azure_path, local_paths, local_dest, yaml_path, archived_to = NULL) {
+.eri_research_record_pull <- function(azure_path, local_paths, local_dest, yaml_path, archived_to = NULL,
+                                      pattern = NULL) {
   tryCatch({
     manifest <- yaml::read_yaml(yaml_path)
     if (is.null(manifest$pulled_data)) manifest$pulled_data <- list()
@@ -414,12 +435,14 @@ eri_research_pull <- function(
       local_dest = local_dest,
       pulled_at  = now
     )
+    if (!is.null(pattern)) entry$pattern <- pattern
     if (!is.null(archived_to)) entry$archived_prev <- archived_to
 
     # Dedup (issue #9): a re-pull of the same source REPLACES its record rather than appending a
     # duplicate; carry forward the first-pull time and an update counter for provenance.
     same <- vapply(manifest$pulled_data, function(e) {
-      identical(e$azure_path, azure_path) && identical(e$local_dest, local_dest)
+      identical(e$azure_path, azure_path) && identical(e$local_dest, local_dest) &&
+        identical(e$pattern, pattern)
     }, logical(1L))
     if (any(same)) {
       prev <- manifest$pulled_data[[which(same)[1L]]]

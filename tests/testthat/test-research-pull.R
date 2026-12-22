@@ -370,3 +370,80 @@ test_that("eri_research_pull succeeds without research.yaml (no provenance writt
 
   expect_false(file.exists(file.path(tmp, "research.yaml")))
 })
+
+# --- pattern (#415) -------------------------------------------------------------
+
+.mock_shared_raw <- function(env) {
+  local_mocked_bindings(
+    get_azure_storage_connection = function(...) "mock_con",
+    .package = "erifunctions", .env = env
+  )
+  local_mocked_bindings(
+    storage_file_exists = function(...) FALSE,
+    list_storage_files = function(con, path, ...) {
+      file.path("ht/lf/research/raw",
+                c("pvs_hh.parquet", "pvs_hh-members.parquet", "pvs_lab.parquet", "other_survey.parquet"))
+    },
+    storage_download = function(con, src, dest, ...) {
+      writeLines("x", dest)
+      invisible(NULL)
+    },
+    .package = "AzureStor", .env = env
+  )
+}
+
+test_that("eri_research_pull(pattern =) pulls and records only matching files", {
+  tmp <- withr::local_tempdir()
+  .write_manifest(tmp)
+  .mock_shared_raw(environment())
+
+  withr::with_dir(tmp, {
+    result <- suppressMessages(eri_research_pull(path = "ht/lf/research/raw", dest = file.path(tmp, "data"),
+                                                 pattern = "^pvs_hh(-.*)?[.]parquet$"))
+  })
+
+  expect_setequal(basename(result), c("pvs_hh.parquet", "pvs_hh-members.parquet"))
+  expect_setequal(list.files(file.path(tmp, "data")), c("pvs_hh.parquet", "pvs_hh-members.parquet"))
+  m <- yaml::read_yaml(file.path(tmp, "research.yaml"))
+  expect_length(m$pulled_data, 1L)
+  expect_setequal(unlist(m$pulled_data[[1]]$files), c("pvs_hh.parquet", "pvs_hh-members.parquet"))
+  expect_identical(m$pulled_data[[1]]$pattern, "^pvs_hh(-.*)?[.]parquet$")
+})
+
+test_that("pulls of one folder with different patterns keep separate records", {
+  tmp <- withr::local_tempdir()
+  .write_manifest(tmp)
+  .mock_shared_raw(environment())
+  dest <- file.path(tmp, "data")
+
+  withr::with_dir(tmp, suppressMessages({
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest, pattern = "^pvs_hh")
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest, pattern = "^pvs_lab")
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest, pattern = "^pvs_lab")
+  }))
+
+  m <- yaml::read_yaml(file.path(tmp, "research.yaml"))
+  expect_length(m$pulled_data, 2L)
+  lab <- Filter(function(e) identical(e$pattern, "^pvs_lab"), m$pulled_data)
+  expect_length(lab, 1L)
+  expect_identical(lab[[1]]$update_count, 1L)
+})
+
+test_that("eri_research_pull(pattern =) warns and pulls nothing when no file matches", {
+  tmp <- withr::local_tempdir()
+  .write_manifest(tmp)
+  .mock_shared_raw(environment())
+
+  withr::with_dir(tmp, {
+    expect_warning(result <- eri_research_pull(path = "ht/lf/research/raw", dest = file.path(tmp, "data"),
+                                               pattern = "^nothing_here"),
+                   "matches")
+  })
+  expect_length(result, 0L)
+  expect_length(yaml::read_yaml(file.path(tmp, "research.yaml"))$pulled_data, 0L)
+})
+
+test_that("eri_research_pull rejects a pattern that is not one string", {
+  expect_error(eri_research_pull(path = "x", pattern = c("a", "b")), "single regular expression")
+  expect_error(eri_research_pull(path = "x", pattern = ""), "single regular expression")
+})

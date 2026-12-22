@@ -12,7 +12,8 @@ eri_research_pull(
   path = NULL,
   dest = NULL,
   data_con = NULL,
-  progress = FALSE
+  progress = FALSE,
+  pattern = NULL
 )
 }
 \arguments{
@@ -37,6 +38,11 @@ channel), it is treated as \code{data_source}.}
 
 \item{progress}{\code{lgl} If \code{TRUE}, show a per-file byte progress bar (use for a few large files,
 e.g. a LandScan raster). Default \code{FALSE} uses one compact progress bar across all files.}
+
+\item{pattern}{\code{chr} or \code{NULL} A regular expression matched against each file's name (not its
+folder). Only matching files are pulled and recorded, so a project that needs one form from a
+shared raw folder does not also pull its siblings. \code{NULL} (default) pulls every file. A pull
+with a pattern is recorded separately from a pull of the same folder with another pattern.}
 }
 \value{
 Character vector of local file paths downloaded (invisibly).
@@ -67,5 +73,8 @@ eri_research_pull(country = "dr", disease = "malaria", data_source = "surveillan
 
 # Pull standard spatial reference files
 eri_research_pull(path = "spatial/dom_admin_boundaries")
+
+# Pull one form's tables (main table and repeats) from a shared raw folder
+eri_research_pull(path = "ht/lf/research/raw", pattern = "^miragoane_pvs_hh(-.*)?[.]parquet$")
 }
 }
