@@ -9,7 +9,8 @@ and an empty cell is the only missing value. Cast the columns you need after dow
 `as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
 
 This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
-sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first.
+sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first. `download_form_attachments()` is unchanged: it still
+reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
 
 # erifunctions 0.9.56
 

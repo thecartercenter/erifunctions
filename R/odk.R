@@ -535,11 +535,12 @@ download_form_attachments <- function(
   }
 
   cli::cli_process_start("Downloading ODK form data")
+  # Guessed types, as before #407: `condition` and the returned counts are numeric where the data is.
   form_data <- download_odk_form(
     con = con, url = url, auth = auth,
-    project_id = project_id, form_id = form_id
+    project_id = project_id, form_id = form_id, col_types = "guess"
   ) |>
-    dplyr::filter(as.numeric(.data$AttachmentsExpected) != 0) |>
+    dplyr::filter(.data$AttachmentsExpected != 0) |>
     dplyr::select(dplyr::all_of(image_label), dplyr::all_of(other_vars),
                   "meta-instanceID", "AttachmentsExpected", "AttachmentsPresent")
   cli::cli_process_done()
