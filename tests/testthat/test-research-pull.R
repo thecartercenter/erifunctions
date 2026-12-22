@@ -469,3 +469,53 @@ test_that("eri_research_status(check_remote = TRUE) looks only at a pull's match
   out <- suppressMessages(utils::capture.output(res <- eri_research_status(path = tmp, check_remote = TRUE)))
   expect_identical(res$update_available, c(FALSE, TRUE))
 })
+
+test_that("a patterned pull takes its files off an earlier whole-folder record (#436 review)", {
+  tmp <- withr::local_tempdir()
+  .write_manifest(tmp)
+  .mock_shared_raw(environment())
+  dest <- file.path(tmp, "data")
+
+  withr::with_dir(tmp, suppressMessages({
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest)
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest, pattern = "^pvs_hh")
+  }))
+  m <- yaml::read_yaml(file.path(tmp, "research.yaml"))
+  expect_length(m$pulled_data, 2L)
+  whole <- Filter(function(e) is.null(e$pattern), m$pulled_data)[[1]]
+  hh <- Filter(function(e) identical(e$pattern, "^pvs_hh"), m$pulled_data)[[1]]
+  expect_setequal(unlist(whole$files), c("pvs_lab.parquet", "other_survey.parquet"))
+  expect_setequal(unlist(hh$files), c("pvs_hh.parquet", "pvs_hh-members.parquet"))
+
+  # A record left with no files is dropped: no two records claim one file.
+  withr::with_dir(tmp, suppressMessages(
+    eri_research_pull(path = "ht/lf/research/raw", dest = dest, pattern = "^(pvs_lab|other)")
+  ))
+  m <- yaml::read_yaml(file.path(tmp, "research.yaml"))
+  expect_length(m$pulled_data, 2L)
+  expect_false(any(vapply(m$pulled_data, function(e) is.null(e$pattern), logical(1))))
+  claimed <- unlist(lapply(m$pulled_data, function(e) unlist(e$files)))
+  expect_false(anyDuplicated(claimed) > 0)
+})
+
+test_that("a whole-folder record's remote check skips files another pull owns (#436 review)", {
+  tmp <- withr::local_tempdir()
+  m <- .base_manifest(tmp)
+  m$pulled_data <- list(
+    list(azure_path = "ht/lf/research/raw", files = list("pvs_lab.parquet"), local_dest = "data",
+         pulled_at = "2026-12-01T00:00:00Z"),
+    list(azure_path = "ht/lf/research/raw", files = list("pvs_hh.parquet"), local_dest = "data",
+         pulled_at = "2026-12-15T00:00:00Z", pattern = "^pvs_hh")
+  )
+  .write_manifest(tmp, m)
+  local_mocked_bindings(get_azure_storage_connection = function(...) "mock_con", .package = "erifunctions")
+  local_mocked_bindings(
+    list_storage_files = function(con, path, ...) {
+      data.frame(name = file.path(path, c("pvs_hh.parquet", "pvs_lab.parquet")),
+                 lastModified = c("2026-12-10 00:00:00", "2026-11-20 00:00:00"))
+    },
+    .package = "AzureStor"
+  )
+  out <- suppressMessages(utils::capture.output(res <- eri_research_status(path = tmp, check_remote = TRUE)))
+  expect_identical(res$update_available, c(FALSE, FALSE))
+})

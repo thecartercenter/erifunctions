@@ -444,6 +444,27 @@ eri_research_pull <- function(
       identical(e$azure_path, azure_path) && identical(e$local_dest, local_dest) &&
         identical(e$pattern, pattern)
     }, logical(1L))
+    # A pull with another pattern (or none) into the same folder may cover some of the same files
+    # (#436 review). Each local file belongs to the pull that last wrote it: move it off the older
+    # record, and drop a record left with no files, so no two records claim one file.
+    new_files <- basename(local_paths)
+    for (i in which(!same)) {
+      e <- manifest$pulled_data[[i]]
+      if (!identical(e$azure_path, azure_path) || !identical(e$local_dest, local_dest)) next
+      kept <- setdiff(unlist(e$files), new_files)
+      if (length(kept) < length(unlist(e$files))) {
+        manifest$pulled_data[[i]]$files <- if (length(kept)) as.list(kept) else NULL
+        cli::cli_alert_info(
+          "{length(unlist(e$files)) - length(kept)} file{?s} now come{?s/} from this pull, not the earlier pull of {.path {azure_path}}{if (!is.null(e$pattern)) paste0(' (pattern ', e$pattern, ')') else ''}."
+        )
+      }
+    }
+    emptied <- vapply(manifest$pulled_data, function(e) {
+      identical(e$azure_path, azure_path) && identical(e$local_dest, local_dest) && length(e$files) == 0L
+    }, logical(1L))
+    manifest$pulled_data <- manifest$pulled_data[!emptied]
+    same <- same[!emptied]
+
     if (any(same)) {
       prev <- manifest$pulled_data[[which(same)[1L]]]
       entry$first_pulled_at <- rlang::`%||%`(prev$first_pulled_at, prev$pulled_at)
@@ -509,6 +530,11 @@ eri_research_status <- function(path = getwd(), check_remote = FALSE, data_con =
         info <- AzureStor::list_storage_files(con, ap, info = "all")
         # A pull with a pattern depends only on the files it matches, not their siblings (#415).
         if (!is.null(pulls[[i]]$pattern)) info <- info[grepl(pulls[[i]]$pattern, basename(info$name)), , drop = FALSE]
+        # A whole-folder pull does not depend on files another pull of the folder now owns.
+        others <- unlist(lapply(pulls[-i], function(e) {
+          if (identical(e$azure_path, ap) && identical(e$local_dest, pulls[[i]]$local_dest)) unlist(e$files)
+        }))
+        if (is.null(pulls[[i]]$pattern) && length(others)) info <- info[!basename(info$name) %in% others, , drop = FALSE]
         rm_mtime <- suppressWarnings(max(as.POSIXct(info$lastModified), na.rm = TRUE))
         !is.na(rm_mtime) && rm_mtime > as.POSIXct(pat, tz = "UTC")
       }, error = function(e) NA)
