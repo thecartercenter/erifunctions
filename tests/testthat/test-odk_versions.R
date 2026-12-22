@@ -16,7 +16,8 @@
     "hh.svc/Submissions" = list(value = c(
       rep(list(list(`__id` = "x", `__system` = list(formVersion = "1"))), 4),
       rep(list(list(`__id` = "x", `__system` = list(formVersion = "3"))), 2),
-      list(list(`__id` = "x", `__system` = list(formVersion = "2b-draft")))
+      list(list(`__id` = "x", `__system` = list(formVersion = "2b-draft"))),
+      list(list(`__id` = "x", `__system` = list(submitterId = 1)))
     ))
   )
   local_mocked_bindings(GET = function(url, ...) list(url = url), .package = "httr", .env = env)
@@ -37,11 +38,12 @@ test_that("eri_odk_form_versions lists versions oldest first with fields and sub
                  "not in the published list")
   expect_s3_class(a, "eri_odk_form_versions")
   v <- a$versions
-  expect_identical(v$version, c("1", "2", "3", "2b-draft"))
-  expect_identical(v$n_fields, c(3L, 4L, 4L, 0L))
-  expect_identical(v$n_submissions, c(4L, 0L, 2L, 1L))
-  expect_identical(v$current, c(FALSE, FALSE, TRUE, FALSE))
-  expect_true(is.na(v$published_at[4]))
+  expect_identical(v$version, c("1", "2", "3", "(unknown)", "2b-draft"))
+  expect_identical(v$n_fields, c(3L, 4L, 4L, 0L, 0L))
+  expect_identical(v$n_submissions, c(4L, 0L, 2L, 1L, 1L))
+  expect_identical(sum(v$n_submissions), 8L)
+  expect_identical(v$current, c(FALSE, FALSE, TRUE, FALSE, FALSE))
+  expect_true(all(is.na(v$published_at[4:5])))
 })
 
 test_that("eri_odk_form_versions shows questions added, removed and retyped", {
@@ -65,4 +67,33 @@ test_that(".odk_version_changes returns an empty table for a single version", {
   out <- .odk_version_changes(f, "1")
   expect_equal(nrow(out), 0L)
   expect_named(out, c("from_version", "to_version", "path", "change", "type_from", "type_to"))
+})
+
+test_that("a blank version string uses Central's ___ and is counted; the feed is paged", {
+  urls <- character()
+  local_mocked_bindings(GET = function(url, ...) {
+    urls <<- c(urls, url)
+    list(url = url)
+  }, .package = "httr")
+  local_mocked_bindings(
+    .odk_check_response = function(resp, what) {
+      u <- resp$url
+      if (grepl("[.]svc/Submissions", u)) {
+        skip <- as.integer(sub(".*%24skip=([0-9]+).*", "\\1", u))
+        n <- if (skip == 0L) 5000L else 3L
+        return(list(value = rep(list(list(`__id` = "x", `__system` = list(formVersion = ""))), n)))
+      }
+      if (grepl("/versions/___/fields$", u)) return(list(list(path = "/a", type = "int")))
+      if (grepl("/versions$", u)) return(list(list(version = "", publishedAt = "2026-10-10T09:00:00Z")))
+      if (grepl("/forms/f$", u)) return(list(version = ""))
+      stop("unexpected request ", u)
+    },
+    .package = "erifunctions"
+  )
+  a <- suppressMessages(eri_odk_form_versions(url = "https://x/", auth = "tok", project_id = 5, form_id = "f"))
+  expect_identical(a$versions$version, "")
+  expect_identical(a$versions$n_submissions, 5003L)
+  expect_identical(a$versions$n_fields, 1L)
+  expect_true(a$versions$current)
+  expect_equal(sum(grepl("Submissions", urls)), 2L)
 })

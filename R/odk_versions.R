@@ -15,7 +15,7 @@
 #'   - `versions`: one row per version, oldest first: `version`, `published_at`, `n_fields`,
 #'     `n_submissions`, and `current` (`TRUE` for the version now published). A version that has
 #'     submissions but is not in the published list (for example one made from a draft) is listed
-#'     with `published_at = NA`.
+#'     with `published_at = NA`, and submissions with no recorded version under `"(unknown)"`.
 #'   - `changes`: one row per question that changed between consecutive published versions:
 #'     `from_version`, `to_version`, `path`, `change` (`"added"`, `"removed"` or `"type changed"`),
 #'     `type_from`, `type_to`.
@@ -54,7 +54,9 @@ eri_odk_form_versions <- function(
   vers <- vers[order(vers$published_at, na.last = TRUE), , drop = FALSE]
 
   fields <- lapply(vers$version, function(v) {
-    fl <- get(paste0(form_path, "/versions/", utils::URLencode(v, reserved = TRUE), "/fields"),
+    # Central's URL for a version with no version string is "___".
+    v_url <- if (nzchar(v)) utils::URLencode(v, reserved = TRUE) else "___"
+    fl <- get(paste0(form_path, "/versions/", v_url, "/fields"),
               what = paste0("fields of version ", v))
     tibble::tibble(
       version         = rep(v, length(fl)),
@@ -66,18 +68,27 @@ eri_odk_form_versions <- function(
   fields <- if (length(fields)) dplyr::bind_rows(fields) else
     tibble::tibble(version = character(), path = character(), type = character(), select_multiple = logical())
 
-  subs <- get(paste0(form_path, ".svc/Submissions"), query = list(`$select` = "__id,__system"),
-              what = "submission versions")
-  sub_version <- vapply(subs$value %||% list(), function(s) {
-    as.character(s$`__system`$formVersion %||% NA_character_)
-  }, character(1L))
-  counts <- table(factor(sub_version, levels = unique(c(vers$version, sort(unique(sub_version), method = "radix")))))
-  unlisted <- setdiff(names(counts), vers$version)
+  # Page through the OData feed, reading only each submission's id and system fields.
+  sub_version <- character()
+  page <- 5000L
+  repeat {
+    subs <- get(paste0(form_path, ".svc/Submissions"),
+                query = list(`$select` = "__id,__system", `$top` = page, `$skip` = length(sub_version)),
+                what = "submission versions")
+    got <- vapply(subs$value %||% list(), function(s) {
+      as.character(s$`__system`$formVersion %||% NA_character_)
+    }, character(1L))
+    sub_version <- c(sub_version, got)
+    if (length(got) < page) break
+  }
+  # A submission with no recorded form version is counted under "(unknown)", not dropped.
+  sub_version[is.na(sub_version)] <- "(unknown)"
+  unlisted <- setdiff(sort(unique(sub_version), method = "radix"), vers$version)
   if (length(unlisted)) {
     vers <- dplyr::bind_rows(vers, tibble::tibble(version = unlisted, published_at = NA_character_))
   }
   vers$n_fields      <- vapply(vers$version, function(v) sum(fields$version == v), integer(1L), USE.NAMES = FALSE)
-  vers$n_submissions <- as.integer(counts[vers$version])
+  vers$n_submissions <- vapply(vers$version, function(v) sum(sub_version == v), integer(1L), USE.NAMES = FALSE)
   vers$current       <- vers$version == as.character(form$version %||% "")
 
   changes <- .odk_version_changes(fields, vers$version[!is.na(vers$published_at)])
@@ -87,7 +98,7 @@ eri_odk_form_versions <- function(
     "{.val {form_id}}: {sum(!is.na(vers$published_at))} published version{?s}, {length(sub_version)} submission{?s}, {nrow(changes)} question change{?s} between versions."
   )
   if (length(unlisted)) {
-    cli::cli_alert_warning("{sum(counts[unlisted])} submission{?s} used {cli::qty(length(unlisted))}version{?s} {.val {unlisted}}, not in the published list.")
+    cli::cli_alert_warning("{sum(sub_version %in% unlisted)} submission{?s} used {cli::qty(length(unlisted))}version{?s} {.val {unlisted}}, not in the published list.")
   }
   out
 }
