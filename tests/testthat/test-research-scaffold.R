@@ -26,6 +26,8 @@ test_that("eri_research_scaffold creates a full repo skeleton", {
   # system libs sf/AzureStor need at load, else curl/sf/gdal fail to install (issue from PR #149).
   ci <- readLines(file.path(repo, ".github", "workflows", "ci.yaml"))
   expect_true(any(grepl("use-public-rspm: true", ci, fixed = TRUE)))
+  # R comes from renv.lock, not the current release: pinned packages may not build on a newer R (#430)
+  expect_true(any(grepl("r-version: renv", ci, fixed = TRUE)))
   expect_true(any(grepl("libgdal-dev", ci, fixed = TRUE)))          # sf
   expect_true(any(grepl("libcurl4-openssl-dev", ci, fixed = TRUE))) # the lib whose absence failed curl
   expect_true(file.exists(file.path(repo, "analysis", "workflow.qmd")))
