@@ -75,7 +75,10 @@ problems. Before adding a function or pattern:
 - `devtools::document()` if exports/docs changed; `devtools::check()` should pass clean.
 - `devtools::test()` — unit tests run offline; live integration tests in
   `tests/testthat/test-smoke.R` run only when `Sys.setenv(ERI_SMOKE_TESTS = "true")`.
-- Update `NEWS.md` and bump `DESCRIPTION` `Version` if shipping — and the `**Version:**` line near the
-  top of `README.md`, which does not track `DESCRIPTION` automatically and has drifted before (twice).
+- Add a `NEWS.md` section under the development heading for any user-facing change. Versions are
+  bumped only at release, with `Rscript tools/bump_version.R <version>`: it changes `DESCRIPTION`,
+  the `NEWS.md` heading and the `README.md` `**Version:**` line together (the README line drifted
+  twice when edited by hand), and `test-version-consistency.R` fails if they disagree. Releases
+  follow `.claude/skills/release/SKILL.md`.
 - Note: the cloud dev container has **no local R/quarto** — `R CMD check` and
   `pkgdown::build_site()` are verified in GitHub Actions CI, not locally.
