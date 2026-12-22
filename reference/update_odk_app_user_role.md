@@ -69,6 +69,7 @@ Other ODK Central functions:
 [`download_odk_form()`](https://thecartercenter.github.io/erifunctions/reference/download_odk_form.md),
 [`eri_odk_bulk_users()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_bulk_users.md),
 [`eri_odk_deregister()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_deregister.md),
+[`eri_odk_form_versions()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_form_versions.md),
 [`eri_odk_list_registered()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_list_registered.md),
 [`eri_odk_purge()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_purge.md),
 [`eri_odk_register()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_register.md),

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">erifunctions</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.56</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,9 +71,43 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
       <img src="../logo.png" class="logo" alt=""><h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/thecartercenter/erifunctions/blob/v0.9.56/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/thecartercenter/erifunctions/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.10.0" id="erifunctions-0100">erifunctions 0.10.0<a class="anchor" aria-label="anchor" href="#erifunctions-0100"></a></h2>
+<div class="section level3">
+<h3 id="action-needed-odk-downloads-keep-every-value-as-text-0-10-0">Action needed: ODK downloads keep every value as text (<a href="https://github.com/thecartercenter/erifunctions/issues/407" class="external-link">#407</a>)<a class="anchor" aria-label="anchor" href="#action-needed-odk-downloads-keep-every-value-as-text-0-10-0"></a></h3>
+<p><code><a href="../reference/download_odk_form.html">download_odk_form()</a></code> let readr guess each column’s type from its first rows. Coded answers and barcodes lost their leading zeros (<code>"007"</code> became <code>7</code>), and a column whose first rows were blank could come back as all <code>NA</code>. It now reads every column as text, exactly as ODK Central exported it, and an empty cell is the only missing value. Cast the columns you need after downloading, for example <code><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer()</a></code> on a count. <code>col_types = "guess"</code> brings back guessed types, now guessed from every row.</p>
+<p>This changes what <code><a href="../reference/eri_odk_sync.html">eri_odk_sync()</a></code> writes: the raw Parquet tables of a form are all text from its next sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first. <code><a href="../reference/download_form_attachments.html">download_form_attachments()</a></code> is unchanged: it still reads guessed types, so its <code>condition</code> and the attachment counts it returns stay numeric.</p>
+</div>
+<div class="section level3">
+<h3 id="link-survey-forms-to-sampled-units-by-gps-0-10-0">Link survey forms to sampled units by GPS (<a href="https://github.com/thecartercenter/erifunctions/issues/425" class="external-link">#425</a>)<a class="anchor" aria-label="anchor" href="#link-survey-forms-to-sampled-units-by-gps-0-10-0"></a></h3>
+<p><code><a href="../reference/eri_link_by_gps.html">eri_link_by_gps()</a></code> links each survey form to the nearest sampled unit when it is within <code>max_dist</code> metres (default 50), and gives the distance. It lists forms with no unit close enough or no GPS, and units with more than one form, for review; it does not choose between them. Part of the LF survey pipeline (ADR-0029).</p>
+</div>
+<div class="section level3">
+<h3 id="see-which-form-version-each-submission-used-0-10-0">See which form version each submission used (<a href="https://github.com/thecartercenter/erifunctions/issues/418" class="external-link">#418</a>)<a class="anchor" aria-label="anchor" href="#see-which-form-version-each-submission-used-0-10-0"></a></h3>
+<p><code><a href="../reference/eri_odk_form_versions.html">eri_odk_form_versions()</a></code> lists every published version of an ODK form, oldest first. For each one it gives the publish date, the number of questions and the number of submissions made on it, and it says which questions were added, removed or changed type from one version to the next. Use it when a form changed during fieldwork, to see which records were collected with which questions. Submissions on a version missing from the published list (for example a draft) are counted and flagged.</p>
+</div>
+<div class="section level3">
+<h3 id="pull-only-the-files-you-need-from-a-shared-folder-0-10-0">Pull only the files you need from a shared folder (<a href="https://github.com/thecartercenter/erifunctions/issues/415" class="external-link">#415</a>)<a class="anchor" aria-label="anchor" href="#pull-only-the-files-you-need-from-a-shared-folder-0-10-0"></a></h3>
+<p><code><a href="../reference/eri_research_pull.html">eri_research_pull()</a></code> has a <code>pattern</code> argument, a regular expression matched against each file’s name. Only the matching files are pulled and recorded in <code>research.yaml</code>, so a project that needs one form’s tables from a shared raw folder no longer pulls every other form in it. The record keeps the pattern, and pulls of the same folder with different patterns are recorded separately. A file belongs to the pull that last wrote it, so pulling it again with another pattern moves it to the newer record, and <code>eri_research_status(check_remote = TRUE)</code> checks each record against its own files only.</p>
+</div>
+<div class="section level3">
+<h3 id="recorded-sampling-draws-and-openstreetmap-building-frames-adr-0-10-0">Recorded sampling draws and OpenStreetMap building frames (<a href="https://github.com/thecartercenter/erifunctions/issues/424" class="external-link">#424</a>, ADR-0030)<a class="anchor" aria-label="anchor" href="#recorded-sampling-draws-and-openstreetmap-building-frames-adr-0-10-0"></a></h3>
+<p>Draw a survey sample through erifunctions and it is saved with the research project when it is made, so the design can always be re-derived:</p>
+<ul><li>
+<code><a href="../reference/eri_draw_srs.html">eri_draw_srs()</a></code> draws a simple random sample, by stratum if you ask. <code><a href="../reference/eri_draw_clusters.html">eri_draw_clusters()</a></code> draws clusters with equal probability or in proportion to a size such as population, then optionally a fixed number of units in each drawn cluster.</li>
+<li>Each draw saves the frame as it was, the drawn units with their inclusion probabilities, and a <code>draw.yaml</code> (seed, design, eligibility rule, file hashes, versions) to <code>sampling/&lt;label&gt;/</code> in the project and on Azure, and lists it in <code>research.yaml</code>. A draw is never overwritten. Use <code>dry_run = TRUE</code> to try a design first.</li>
+<li>
+<code><a href="../reference/eri_draw_replay.html">eri_draw_replay()</a></code> re-draws from the saved files and confirms the same sample comes out. <code><a href="../reference/eri_draw_read.html">eri_draw_read()</a></code> reads a draw back.</li>
+<li>A later phase passes <code>exclude =</code> the earlier draws’ labels, so a redraw takes only units not drawn before, and each phase’s eligible frame is kept.</li>
+<li>The <code>eligible =</code> rule may use the frame’s columns, literal values and simple functions (<code>==</code>, <code>%in%</code>, <code><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na()</a></code>, <code><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl()</a></code>, …). Anything else is refused, at draw time and at replay.</li>
+<li>
+<code><a href="../reference/eri_osm_buildings.html">eri_osm_buildings()</a></code> turns an OpenStreetMap extract into a building frame inside a study area, keeping each building’s OSM version and edit time.</li>
+</ul><p>erifunctions now imports the <code>sampling</code> package.</p>
+</div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.9.56" id="erifunctions-0956">erifunctions 0.9.56<a class="anchor" aria-label="anchor" href="#erifunctions-0956"></a></h2>
 <div class="section level3">

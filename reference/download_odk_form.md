@@ -13,6 +13,7 @@ download_odk_form(
   form_id,
   attachments = FALSE,
   tables = FALSE,
+  col_types = c("text", "guess"),
   data_con = NULL
 )
 ```
@@ -57,6 +58,14 @@ download_odk_form(
   `FALSE` (default), return only the main submission table as a single
   tibble.
 
+- col_types:
+
+  `chr` How to type the columns. `"text"` (default) reads every column
+  as character, exactly as ODK Central exported it, so coded answers and
+  barcodes keep their leading zeros and a column whose first rows are
+  blank is not lost. Cast the columns you need afterwards. `"guess"`
+  lets readr guess each column's type from all of its values.
+
 - data_con:
 
   Azure container for operation logging; `NULL` skips logging
@@ -72,6 +81,7 @@ Other ODK Central functions:
 [`download_form_attachments()`](https://thecartercenter.github.io/erifunctions/reference/download_form_attachments.md),
 [`eri_odk_bulk_users()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_bulk_users.md),
 [`eri_odk_deregister()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_deregister.md),
+[`eri_odk_form_versions()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_form_versions.md),
 [`eri_odk_list_registered()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_list_registered.md),
 [`eri_odk_purge()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_purge.md),
 [`eri_odk_register()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_register.md),

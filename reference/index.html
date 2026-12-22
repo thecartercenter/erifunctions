@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">erifunctions</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.9.56</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.10.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -703,6 +703,13 @@
 
         <dt>
 
+          <code><a href="eri_odk_form_versions.html">eri_odk_form_versions()</a></code>
+
+        </dt>
+        <dd>Audit the published versions of an ODK form</dd>
+
+        <dt>
+
           <code><a href="download_form_attachments.html">download_form_attachments()</a></code>
 
         </dt>
@@ -738,7 +745,7 @@
       </dl></div><div class="section level2">
       <h2 id="spatial">Spatial<a class="anchor" aria-label="anchor" href="#spatial"></a></h2>
 
-      <div class="section-desc"><p>Admin boundaries, LandScan population, spatial joins, and reconciling free-text place names (eri_spatial_reconcile) to admin units.</p></div>
+      <div class="section-desc"><p>Admin boundaries, LandScan population, spatial joins, linking survey forms to sampled units by GPS, and reconciling free-text place names (eri_spatial_reconcile) to admin units.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -772,6 +779,13 @@
 
         </dt>
         <dd>Join point data to admin boundaries</dd>
+
+        <dt>
+
+          <code><a href="eri_link_by_gps.html">eri_link_by_gps()</a></code>
+
+        </dt>
+        <dd>Link survey forms to sampled units by GPS</dd>
 
         <dt>
 
@@ -1198,6 +1212,50 @@
 
         </dt>
         <dd>Upload a custom template to Azure</dd>
+      </dl></div><div class="section level2">
+      <h2 id="sampling-draws">Sampling draws<a class="anchor" aria-label="anchor" href="#sampling-draws"></a></h2>
+
+      <div class="section-desc"><p>Draw a sample through erifunctions so the frame, seed, design and inclusion probabilities are saved with the research project and the draw can be re-derived (ADR-0030).</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="eri_osm_buildings.html">eri_osm_buildings()</a></code>
+
+        </dt>
+        <dd>Build a building frame from an OpenStreetMap extract</dd>
+
+        <dt>
+
+          <code><a href="eri_draw_srs.html">eri_draw_srs()</a></code>
+
+        </dt>
+        <dd>Draw a simple random sample and record it in the research project</dd>
+
+        <dt>
+
+          <code><a href="eri_draw_clusters.html">eri_draw_clusters()</a></code>
+
+        </dt>
+        <dd>Draw a cluster sample and record it in the research project</dd>
+
+        <dt>
+
+          <code><a href="eri_draw_read.html">eri_draw_read()</a></code>
+
+        </dt>
+        <dd>Read a recorded draw</dd>
+
+        <dt>
+
+          <code><a href="eri_draw_replay.html">eri_draw_replay()</a></code>
+
+        </dt>
+        <dd>Re-derive a recorded draw and check it matches</dd>
       </dl></div><div class="section level2">
       <h2 id="collaboration-sharepoint-teams-feedback">Collaboration: SharePoint, Teams &amp; feedback<a class="anchor" aria-label="anchor" href="#collaboration-sharepoint-teams-feedback"></a></h2>
 

@@ -276,6 +276,8 @@ admin.
   : List ODK forms within a project
 - [`download_odk_form()`](https://thecartercenter.github.io/erifunctions/reference/download_odk_form.md)
   : Download all submissions from an ODK form
+- [`eri_odk_form_versions()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_form_versions.md)
+  : Audit the published versions of an ODK form
 - [`download_form_attachments()`](https://thecartercenter.github.io/erifunctions/reference/download_form_attachments.md)
   : Download all media attachments from an ODK form
 - [`eri_odk_bulk_users()`](https://thecartercenter.github.io/erifunctions/reference/eri_odk_bulk_users.md)
@@ -289,8 +291,9 @@ admin.
 
 ## Spatial
 
-Admin boundaries, LandScan population, spatial joins, and reconciling
-free-text place names (eri_spatial_reconcile) to admin units.
+Admin boundaries, LandScan population, spatial joins, linking survey
+forms to sampled units by GPS, and reconciling free-text place names
+(eri_spatial_reconcile) to admin units.
 
 - [`eri_spatial_load()`](https://thecartercenter.github.io/erifunctions/reference/eri_spatial_load.md)
   : Load admin boundary from Azure
@@ -305,6 +308,9 @@ free-text place names (eri_spatial_reconcile) to admin units.
 
 - [`eri_spatial_join()`](https://thecartercenter.github.io/erifunctions/reference/eri_spatial_join.md)
   : Join point data to admin boundaries
+
+- [`eri_link_by_gps()`](https://thecartercenter.github.io/erifunctions/reference/eri_link_by_gps.md)
+  : Link survey forms to sampled units by GPS
 
 - [`eri_spatial_reconcile()`](https://thecartercenter.github.io/erifunctions/reference/eri_spatial_reconcile.md)
   : Reconcile free-text place names to canonical admin units
@@ -442,6 +448,23 @@ artifacts & templates.
   : Copy a template to a local destination
 - [`eri_template_upload()`](https://thecartercenter.github.io/erifunctions/reference/eri_template_upload.md)
   : Upload a custom template to Azure
+
+## Sampling draws
+
+Draw a sample through erifunctions so the frame, seed, design and
+inclusion probabilities are saved with the research project and the draw
+can be re-derived (ADR-0030).
+
+- [`eri_osm_buildings()`](https://thecartercenter.github.io/erifunctions/reference/eri_osm_buildings.md)
+  : Build a building frame from an OpenStreetMap extract
+- [`eri_draw_srs()`](https://thecartercenter.github.io/erifunctions/reference/eri_draw_srs.md)
+  : Draw a simple random sample and record it in the research project
+- [`eri_draw_clusters()`](https://thecartercenter.github.io/erifunctions/reference/eri_draw_clusters.md)
+  : Draw a cluster sample and record it in the research project
+- [`eri_draw_read()`](https://thecartercenter.github.io/erifunctions/reference/eri_draw_read.md)
+  : Read a recorded draw
+- [`eri_draw_replay()`](https://thecartercenter.github.io/erifunctions/reference/eri_draw_replay.md)
+  : Re-derive a recorded draw and check it matches
 
 ## Collaboration: SharePoint, Teams & feedback
 
