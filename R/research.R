@@ -530,9 +530,11 @@ eri_research_status <- function(path = getwd(), check_remote = FALSE, data_con =
         info <- AzureStor::list_storage_files(con, ap, info = "all")
         # A pull with a pattern depends only on the files it matches, not their siblings (#415).
         if (!is.null(pulls[[i]]$pattern)) info <- info[grepl(pulls[[i]]$pattern, basename(info$name)), , drop = FALSE]
-        # A pull does not depend on files another pull of the folder now owns.
+        # A pull does not depend on files another pull of the folder (another pattern) now owns.
+        # Same-pattern duplicates from before #9 share their files and must not cancel each other.
         others <- unlist(lapply(pulls[-i], function(e) {
-          if (identical(e$azure_path, ap) && identical(e$local_dest, pulls[[i]]$local_dest)) unlist(e$files)
+          if (identical(e$azure_path, ap) && identical(e$local_dest, pulls[[i]]$local_dest) &&
+              !identical(e$pattern, pulls[[i]]$pattern)) unlist(e$files)
         }))
         if (length(others)) info <- info[!basename(info$name) %in% others, , drop = FALSE]
         rm_mtime <- suppressWarnings(max(as.POSIXct(info$lastModified), na.rm = TRUE))
