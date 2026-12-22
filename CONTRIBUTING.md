@@ -45,8 +45,12 @@ pkgdown site. Keep the prose in a consistent voice:
 
 ## Phase releases
 
-When all issues in a phase are closed:
-1. Update `NEWS.md` and `README.md`.
-2. Bump `Version:` in `DESCRIPTION`.
-3. Merge `dev` → `main` via a squash PR.
-4. Create a GitHub release tagged `v{version}`.
+When all issues in a phase are closed, follow `.claude/skills/release/SKILL.md` (it works the same
+by hand as with Claude Code). In short:
+
+1. Branch `release/{version}` from `dev` and merge `main` into it.
+2. Write the `NEWS.md` entries, then run `Rscript tools/bump_version.R {version}`. It updates
+   `DESCRIPTION`, the `NEWS.md` heading and the `README.md` version line together.
+3. Open a PR to `main` and merge it with a merge commit, not a squash, so `dev` can fast-forward
+   to `main` afterwards.
+4. Tag `v{version}`, create the GitHub release, and fast-forward `dev` to `main`.
