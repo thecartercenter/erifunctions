@@ -519,3 +519,25 @@ test_that("a whole-folder record's remote check skips files another pull owns (#
   out <- suppressMessages(utils::capture.output(res <- eri_research_status(path = tmp, check_remote = TRUE)))
   expect_identical(res$update_available, c(FALSE, FALSE))
 })
+
+test_that("a patterned record's remote check also skips files a later pull owns (#436 review)", {
+  tmp <- withr::local_tempdir()
+  m <- .base_manifest(tmp)
+  m$pulled_data <- list(
+    list(azure_path = "ht/lf/research/raw", files = list("pvs_lab.parquet"), local_dest = "data",
+         pulled_at = "2026-12-01T00:00:00Z", pattern = "^pvs"),
+    list(azure_path = "ht/lf/research/raw", files = list("pvs_hh.parquet"), local_dest = "data",
+         pulled_at = "2026-12-15T00:00:00Z", pattern = "^pvs_hh")
+  )
+  .write_manifest(tmp, m)
+  local_mocked_bindings(get_azure_storage_connection = function(...) "mock_con", .package = "erifunctions")
+  local_mocked_bindings(
+    list_storage_files = function(con, path, ...) {
+      data.frame(name = file.path(path, c("pvs_hh.parquet", "pvs_lab.parquet")),
+                 lastModified = c("2026-12-10 00:00:00", "2026-11-20 00:00:00"))
+    },
+    .package = "AzureStor"
+  )
+  out <- suppressMessages(utils::capture.output(res <- eri_research_status(path = tmp, check_remote = TRUE)))
+  expect_identical(res$update_available, c(FALSE, FALSE))
+})

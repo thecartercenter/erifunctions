@@ -530,11 +530,11 @@ eri_research_status <- function(path = getwd(), check_remote = FALSE, data_con =
         info <- AzureStor::list_storage_files(con, ap, info = "all")
         # A pull with a pattern depends only on the files it matches, not their siblings (#415).
         if (!is.null(pulls[[i]]$pattern)) info <- info[grepl(pulls[[i]]$pattern, basename(info$name)), , drop = FALSE]
-        # A whole-folder pull does not depend on files another pull of the folder now owns.
+        # A pull does not depend on files another pull of the folder now owns.
         others <- unlist(lapply(pulls[-i], function(e) {
           if (identical(e$azure_path, ap) && identical(e$local_dest, pulls[[i]]$local_dest)) unlist(e$files)
         }))
-        if (is.null(pulls[[i]]$pattern) && length(others)) info <- info[!basename(info$name) %in% others, , drop = FALSE]
+        if (length(others)) info <- info[!basename(info$name) %in% others, , drop = FALSE]
         rm_mtime <- suppressWarnings(max(as.POSIXct(info$lastModified), na.rm = TRUE))
         !is.na(rm_mtime) && rm_mtime > as.POSIXct(pat, tz = "UTC")
       }, error = function(e) NA)
