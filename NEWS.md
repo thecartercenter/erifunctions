@@ -1,5 +1,13 @@
 # erifunctions (development version)
 
+## See which form version each submission used (#418)
+
+`eri_odk_form_versions()` lists every published version of an ODK form, oldest first. For each one
+it gives the publish date, the number of questions and the number of submissions made on it, and it
+says which questions were added, removed or changed type from one version to the next. Use it when a
+form changed during fieldwork, to see which records were collected with which questions. Submissions
+on a version missing from the published list (for example a draft) are counted and flagged.
+
 ## ODK downloads keep every value as text (#407)
 
 `download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
