@@ -333,6 +333,17 @@ reference:
   - eri_template_pull
   - eri_template_upload
 
+- title: Sampling draws
+  desc: >
+    Draw a sample through erifunctions so the frame, seed, design and inclusion probabilities are
+    saved with the research project and the draw can be re-derived (ADR-0030).
+  contents:
+  - eri_osm_buildings
+  - eri_draw_srs
+  - eri_draw_clusters
+  - eri_draw_read
+  - eri_draw_replay
+
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
     Share files via SharePoint, post notifications to Teams, and file/triage the team's internal
