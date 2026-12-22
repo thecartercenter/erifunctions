@@ -507,6 +507,8 @@ eri_research_status <- function(path = getwd(), check_remote = FALSE, data_con =
       ap <- pulls[[i]]$azure_path; pat <- pulls[[i]]$pulled_at
       avail[i] <- tryCatch({
         info <- AzureStor::list_storage_files(con, ap, info = "all")
+        # A pull with a pattern depends only on the files it matches, not their siblings (#415).
+        if (!is.null(pulls[[i]]$pattern)) info <- info[grepl(pulls[[i]]$pattern, basename(info$name)), , drop = FALSE]
         rm_mtime <- suppressWarnings(max(as.POSIXct(info$lastModified), na.rm = TRUE))
         !is.na(rm_mtime) && rm_mtime > as.POSIXct(pat, tz = "UTC")
       }, error = function(e) NA)
