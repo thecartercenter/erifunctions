@@ -12,6 +12,7 @@ download_odk_form(
   form_id,
   attachments = FALSE,
   tables = FALSE,
+  col_types = c("text", "guess"),
   data_con = NULL
 )
 }
@@ -34,6 +35,12 @@ group (ODK Central exports each repeat as a separate CSV, linked to the
 parent by a \code{PARENT_KEY} column). Child tables follow in alphabetical order
 of their CSV name, not the form-defined order. If \code{FALSE} (default), return
 only the main submission table as a single tibble.}
+
+\item{col_types}{\code{chr} How to type the columns. \code{"text"} (default) reads
+every column as character, exactly as ODK Central exported it, so coded
+answers and barcodes keep their leading zeros and a column whose first rows
+are blank is not lost. Cast the columns you need afterwards. \code{"guess"} lets
+readr guess each column's type from all of its values.}
 
 \item{data_con}{Azure container for operation logging; \code{NULL} skips logging}
 }

@@ -175,6 +175,11 @@ list_odk_forms <- function(
 #'   parent by a `PARENT_KEY` column). Child tables follow in alphabetical order
 #'   of their CSV name, not the form-defined order. If `FALSE` (default), return
 #'   only the main submission table as a single tibble.
+#' @param col_types `chr` How to type the columns. `"text"` (default) reads
+#'   every column as character, exactly as ODK Central exported it, so coded
+#'   answers and barcodes keep their leading zeros and a column whose first rows
+#'   are blank is not lost. Cast the columns you need afterwards. `"guess"` lets
+#'   readr guess each column's type from all of its values.
 #' @param data_con Azure container for operation logging; `NULL` skips logging
 #' @returns A `tibble` of submissions, or -- when `tables = TRUE` -- a named list
 #'   of tibbles (one per export table, main table first).
@@ -189,8 +194,10 @@ download_odk_form <- function(
     form_id,
     attachments = FALSE,
     tables      = FALSE,
+    col_types   = c("text", "guess"),
     data_con    = NULL
 ) {
+  col_types   <- match.arg(col_types)
   creds       <- .odk_creds(con, url, auth)
   enc_form_id <- .odk_enc_form_id(form_id)
 
@@ -228,8 +235,7 @@ download_odk_form <- function(
     csvs    <- list.files(tmp_dir, pattern = "\\.csv$", full.names = TRUE)
     is_main <- basename(csvs) == basename(main_csv)
     csvs    <- c(csvs[is_main], sort(csvs[!is_main]))   # main first, repeats after
-    out     <- lapply(csvs, function(p)
-      suppressWarnings(readr::read_csv(p, show_col_types = FALSE)))
+    out     <- lapply(csvs, .odk_read_export_csv, col_types = col_types)
     names(out) <- tools::file_path_sans_ext(basename(csvs))
 
     if (length(out) == 1L) {
@@ -242,7 +248,7 @@ download_odk_form <- function(
     }
     main_n <- nrow(out[[1L]])
   } else {
-    out    <- suppressWarnings(readr::read_csv(main_csv, show_col_types = FALSE))
+    out    <- .odk_read_export_csv(main_csv, col_types = col_types)
     main_n <- nrow(out)
     cli::cli_alert_info("Downloaded {nrow(out)} record{?s} from {.val {form_name}}.")
   }
@@ -263,6 +269,18 @@ download_odk_form <- function(
   }
 
   out
+}
+
+# Read one CSV of an ODK Central export (#407). "text" keeps every value as exported; "guess" scans all
+# rows, so a column whose first rows are blank is still typed from its values.
+.odk_read_export_csv <- function(path, col_types = c("text", "guess")) {
+  col_types <- match.arg(col_types)
+  if (col_types == "text") {
+    readr::read_csv(path, col_types = readr::cols(.default = readr::col_character()),
+                    na = "", show_col_types = FALSE, progress = FALSE)
+  } else {
+    suppressWarnings(readr::read_csv(path, guess_max = Inf, show_col_types = FALSE, progress = FALSE))
+  }
 }
 
 #' List all app users in an ODK project
@@ -521,7 +539,7 @@ download_form_attachments <- function(
     con = con, url = url, auth = auth,
     project_id = project_id, form_id = form_id
   ) |>
-    dplyr::filter(.data$AttachmentsExpected != 0) |>
+    dplyr::filter(as.numeric(.data$AttachmentsExpected) != 0) |>
     dplyr::select(dplyr::all_of(image_label), dplyr::all_of(other_vars),
                   "meta-instanceID", "AttachmentsExpected", "AttachmentsPresent")
   cli::cli_process_done()
