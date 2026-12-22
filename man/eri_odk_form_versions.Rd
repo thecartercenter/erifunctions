@@ -29,7 +29,7 @@ A list of class \code{eri_odk_form_versions} with three tibbles:
 \item \code{versions}: one row per version, oldest first: \code{version}, \code{published_at}, \code{n_fields},
 \code{n_submissions}, and \code{current} (\code{TRUE} for the version now published). A version that has
 submissions but is not in the published list (for example one made from a draft) is listed
-with \code{published_at = NA}.
+with \code{published_at = NA}, and submissions with no recorded version under \code{"(unknown)"}.
 \item \code{changes}: one row per question that changed between consecutive published versions:
 \code{from_version}, \code{to_version}, \code{path}, \code{change} (\code{"added"}, \code{"removed"} or \code{"type changed"}),
 \code{type_from}, \code{type_to}.
