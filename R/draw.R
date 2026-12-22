@@ -247,7 +247,7 @@ eri_draw_read <- function(label, path = getwd()) {
     frame  = list(file = paste0("frame.", ext), rows = nrow(frame), source = attr(frame, "eri_source")),
     units  = list(file = paste0("units.", ext), rows = nrow(units)),
     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-    created_by = if (isTRUE(dry_run)) NULL else .eri_analyst_id(),
+    created_by = NULL,   # set when saved, from the signed-in identity
     versions = list(
       erifunctions = as.character(utils::packageVersion("erifunctions")),
       sampling     = as.character(utils::packageVersion("sampling")),
@@ -261,7 +261,7 @@ eri_draw_read <- function(label, path = getwd()) {
     return(units)
   }
 
-  .eri_draw_save(snapshot, units, record, manifest, path, data_con)
+  attr(units, "eri_draw") <- .eri_draw_save(snapshot, units, record, manifest, path, data_con)
   units
 }
 
@@ -307,7 +307,7 @@ eri_draw_read <- function(label, path = getwd()) {
 
   # Cluster designs: one row per eligible cluster, in order of first appearance.
   cl <- as.character(df[[spec$cluster]])
-  mixed <- tapply(stratum, cl, function(x) length(unique(x)) > 1L)
+  mixed <- tapply(stratum[ok], cl[ok], function(x) length(unique(x)) > 1L)
   if (any(mixed)) {
     cli::cli_abort("Cluster{?s} {.val {names(mixed)[mixed]}} {?is/are} in more than one stratum.")
   }
@@ -480,11 +480,12 @@ eri_draw_read <- function(label, path = getwd()) {
   units_out <- units
   attr(units_out, "eri_draw") <- NULL
   .eri_draw_write_table(units_out, file.path(stage, record$units$file))
+  con <- .eri_research_con(data_con)
+  record$created_by <- .eri_analyst_id(con)
   record$frame$md5 <- unname(tools::md5sum(file.path(stage, record$frame$file)))
   record$units$md5 <- unname(tools::md5sum(file.path(stage, record$units$file)))
   yaml::write_yaml(record, file.path(stage, "draw.yaml"))
 
-  con <- .eri_research_con(data_con)
   azure_dir <- paste0(manifest$azure_path, "sampling/", record$label, "/")
   # Another clone may have recorded this label already: never write over a draw on Azure.
   if (isTRUE(AzureStor::storage_file_exists(con, paste0(azure_dir, "draw.yaml")))) {
@@ -502,6 +503,11 @@ eri_draw_read <- function(label, path = getwd()) {
   tryCatch({
     .eri_create_azure_dir(con, azure_dir)
     for (f in files) {
+      # Re-check each file just before writing it, to narrow the window for another clone drawing
+      # the same label at the same moment; a file found here is not ours and is never deleted.
+      if (isTRUE(AzureStor::storage_file_exists(con, paste0(azure_dir, f)))) {
+        stop("another copy of the project is recording this label at the same time")
+      }
       .eri_blob_write(con, file.path(stage, f), paste0(azure_dir, f))
       uploaded <- c(uploaded, paste0(azure_dir, f))
     }
@@ -515,7 +521,7 @@ eri_draw_read <- function(label, path = getwd()) {
                      "i" = "Nothing was kept. The same label can be used again."))
   })
   cli::cli_alert_success("Draw {.val {record$label}} saved to {.path {dest}} and {.path {azure_dir}}.")
-  invisible(dest)
+  invisible(record)
 }
 
 .eri_draw_register <- function(manifest, record, azure_dir, path) {
@@ -597,7 +603,7 @@ eri_osm_buildings <- function(pbf, boundary = NULL) {
   res <- sf::st_sf(
     osm_id        = ifelse(!is.na(way) & nzchar(way), paste0("w", way), paste0("r", rel)),
     osm_version   = suppressWarnings(as.integer(b$osm_version)),
-    osm_timestamp = as.character(b$osm_timestamp),
+    osm_timestamp = .eri_osm_utc(b$osm_timestamp),
     building      = as.character(b$building),
     lon           = if (nrow(b)) xy[, "X"] else numeric(),
     lat           = if (nrow(b)) xy[, "Y"] else numeric(),
@@ -613,4 +619,17 @@ eri_osm_buildings <- function(pbf, boundary = NULL) {
   )
   cli::cli_alert_info("{nrow(res)} building{?s} from {.file {basename(pbf)}}{if (!is.null(boundary)) ' inside the boundary' else ''}.")
   res
+}
+
+# OSM edit times as UTC ISO 8601 text, whatever type and time zone the driver returned.
+.eri_osm_utc <- function(x) {
+  if (inherits(x, "POSIXt")) return(ifelse(is.na(x), NA_character_, format(x, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")))
+  x <- as.character(x)
+  # Each value on its own: one export can mix formats.
+  parsed <- as.POSIXct(rep(NA_real_, length(x)), tz = "UTC")
+  for (fmt in c("%Y-%m-%dT%H:%M:%OSZ", "%Y/%m/%d %H:%M:%OS", "%Y-%m-%d %H:%M:%OS")) {
+    todo <- is.na(parsed) & !is.na(x)
+    if (any(todo)) parsed[todo] <- as.POSIXct(x[todo], format = fmt, tz = "UTC")
+  }
+  ifelse(is.na(parsed), x, format(parsed, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
 }

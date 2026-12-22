@@ -294,3 +294,48 @@ test_that("missing strata, ids or clusters are refused, and a constant rule is a
                                           seed = 1, dry_run = TRUE))
   expect_equal(nrow(all_in), 3L)
 })
+
+test_that("the cluster stratum check looks only at rows that can be drawn", {
+  fr <- .unit_frame()
+  fr$area[3] <- NA
+  s <- suppressMessages(eri_draw_clusters(fr, cluster = "barrio", n_clusters = 2, strata = "area",
+                                          eligible = !is.na(area), label = "x", seed = 1, dry_run = TRUE))
+  expect_equal(nrow(s), 4L)
+})
+
+test_that("a file another clone wrote meanwhile stops the save and is not deleted", {
+  pj <- .draw_project()
+  local_mocked_bindings(
+    .eri_blob_write = function(con, src, dest, ...) {
+      pj$uploads$paths <- c(pj$uploads$paths, dest)
+      if (grepl("frame.parquet$", dest)) pj$uploads$on_azure <- c(pj$uploads$on_azure, sub("frame", "units", dest))
+      invisible(NULL)
+    },
+    .package = "erifunctions"
+  )
+  expect_error(suppressMessages(eri_draw_srs(.unit_frame(), n = 5, id = "unit", label = "race", seed = 1,
+                                             path = pj$path)),
+               "same time")
+  expect_identical(pj$uploads$deleted, "research/test_proj/sampling/race/frame.parquet")
+})
+
+test_that("the saved record names the analyst from the connection", {
+  pj <- .draw_project()
+  seen <- NULL
+  local_mocked_bindings(.eri_analyst_id = function(con = NULL) {
+    seen <<- con
+    "signed.in@example.org"
+  }, .package = "erifunctions")
+  s <- suppressMessages(eri_draw_srs(.unit_frame(), n = 3, id = "unit", label = "who", seed = 1, path = pj$path))
+  expect_identical(seen, "mock_con")
+  expect_identical(attr(s, "eri_draw")$created_by, "signed.in@example.org")
+  expect_match(attr(s, "eri_draw")$units$md5, "^[0-9a-f]{32}$")
+  expect_identical(yaml::read_yaml(file.path(pj$path, "research.yaml"))$draws[[1]]$created_by, "signed.in@example.org")
+})
+
+test_that(".eri_osm_utc writes edit times as UTC ISO 8601", {
+  x <- as.POSIXct(c("2025-05-31 22:00:00", "2026-01-01 00:00:00", NA), tz = "America/New_York")
+  expect_identical(.eri_osm_utc(x), c("2025-06-01T02:00:00Z", "2026-01-01T05:00:00Z", NA))
+  expect_identical(.eri_osm_utc(c("2025-06-01T10:00:00Z", "2024/02/01 10:00:00", NA)),
+                   c("2025-06-01T10:00:00Z", "2024-02-01T10:00:00Z", NA))
+})
