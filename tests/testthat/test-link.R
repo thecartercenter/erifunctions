@@ -72,3 +72,18 @@ test_that("the print method summarises the link", {
   lk <- eri_link_by_gps(data.frame(lon = -72.7, lat = 18.45), .link_units(), unit_id = "unit")
   expect_message(print(lk), "Linked: 1")
 })
+
+test_that("factor coordinates are read as numbers, and s2 is used even when switched off", {
+  u <- .link_units()
+  forms <- data.frame(lon = factor(c("-72.7001", "-72.7101")), lat = factor(c("18.4501", "18.4600")))
+  lk <- eri_link_by_gps(forms, u, unit_id = "unit")
+  expect_equal(lk$links$gps_unit, c("u1", "u2"))
+  # East-west 0.0005 degrees at 60 N is about 28 m; north-south 0.0004 degrees is about 45 m.
+  # Planar degrees would pick the north unit.
+  u2 <- data.frame(unit = c("east", "north"), lon = c(10.0005, 10), lat = c(60, 60.0004))
+  old <- suppressMessages(sf::sf_use_s2(FALSE))
+  withr::defer(suppressMessages(sf::sf_use_s2(old)))
+  lk2 <- eri_link_by_gps(data.frame(lon = 10, lat = 60), u2, unit_id = "unit")
+  expect_equal(lk2$links$gps_unit, "east")
+  expect_false(sf::sf_use_s2())
+})

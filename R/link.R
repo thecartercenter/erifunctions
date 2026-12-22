@@ -67,6 +67,10 @@ eri_link_by_gps <- function(forms, units, unit_id, max_dist = 50, form_id = NULL
   gps_dist <- rep(NA_real_, n)
   has <- which(!f_pts$missing)
   if (length(has)) {
+    # Nearest and distance must both be great-circle (s2); a session may have turned s2 off.
+    s2_was <- sf::sf_use_s2()
+    on.exit(suppressMessages(sf::sf_use_s2(s2_was)), add = TRUE)
+    suppressMessages(sf::sf_use_s2(TRUE))
     near <- sf::st_nearest_feature(f_pts$geom[has], u_pts$geom)
     gps_unit[has] <- ids[near]
     gps_dist[has] <- as.numeric(sf::st_distance(f_pts$geom[has], u_pts$geom[near], by_element = TRUE))
@@ -127,8 +131,9 @@ print.eri_gps_link <- function(x, ...) {
   if (!is.character(coords) || length(coords) != 2L || !all(coords %in% names(x))) {
     cli::cli_abort("{.arg {arg}} needs longitude and latitude columns {.field {coords}}.")
   }
-  lon <- suppressWarnings(as.numeric(x[[coords[1]]]))
-  lat <- suppressWarnings(as.numeric(x[[coords[2]]]))
+  # as.character first: a factor's as.numeric() gives its level codes, not the coordinates.
+  lon <- suppressWarnings(as.numeric(as.character(x[[coords[1]]])))
+  lat <- suppressWarnings(as.numeric(as.character(x[[coords[2]]])))
   missing <- is.na(lon) | is.na(lat)
   if (any(abs(lon[!missing]) > 180 | abs(lat[!missing]) > 90)) {
     cli::cli_abort("{.arg {arg}} has coordinates outside longitude -180..180 or latitude -90..90. Are {.field {coords}} in that order?")
