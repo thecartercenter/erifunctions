@@ -1,4 +1,4 @@
-# erifunctions (development version)
+# erifunctions 0.9.56
 
 ## Study CI uses the lockfile's R version (#430)
 
