@@ -92,6 +92,7 @@ brief's "Some Questions" section (see [`vision.md`](vision.md)).
 | [0027](adr/0027-erifunctions-owns-bi-output-contract.md) | erifunctions produces the Power BI inputs directly; the contractor pipeline consolidates in stages, adapters retire at cutover rather than on a streak | The consultancy ended; the streak had no operator (#344) |
 | [0028](adr/0028-explicit-auth-outranks-ambient-service-principal.md) | A supplied `auth` or `creds_yaml_path` outranks ambient service principal credentials; the connection announces its identity, and governed actions warn when ADR-0003's verified-identity guarantee has lapsed to the self-declared fallback | Maintainer silently authenticated as the service principal (issue #357) |
 | [0029](adr/0029-lf-survey-pipeline.md) | **Proposed.** erifunctions owns the generic LF survey pipeline and a standard survey report kit: WHO TAS/EMS decision rules, design-based bounds, recorded sampling draws, render/lint/docx-check | Two LF surveys (EMS, PVS) each carried their own copy of the same pipeline and report scaffolding (#367) |
+| [0030](adr/0030-recorded-sampling-draws.md) | A sampling draw is made through erifunctions and saved when it is made: frame snapshot, drawn units with inclusion probabilities and `draw.yaml` (seed, RNG, design, eligibility rule, hashes, versions), never overwritten, replayable with `eri_draw_replay()` | The Miragoâne PVS frame and draw scripts were lost and its probabilities had to be rebuilt (#424) |
 
 ---
 

@@ -244,6 +244,7 @@ reference:
   - list_odk_projects
   - list_odk_forms
   - download_odk_form
+  - eri_odk_form_versions
   - download_form_attachments
   - eri_odk_bulk_users
   - list_all_odk_app_users
@@ -252,13 +253,15 @@ reference:
 
 - title: Spatial
   desc: >
-    Admin boundaries, LandScan population, spatial joins, and reconciling free-text place names
+    Admin boundaries, LandScan population, spatial joins, linking survey forms to sampled units by
+    GPS, and reconciling free-text place names
     (eri_spatial_reconcile) to admin units.
   contents:
   - eri_spatial_load
   - eri_spatial_upload
   - eri_spatial_promote
   - eri_spatial_join
+  - eri_link_by_gps
   - eri_spatial_reconcile
   - eri_spatial_pop
   - eri_bbox_expand
@@ -331,6 +334,17 @@ reference:
   - eri_template_list
   - eri_template_pull
   - eri_template_upload
+
+- title: Sampling draws
+  desc: >
+    Draw a sample through erifunctions so the frame, seed, design and inclusion probabilities are
+    saved with the research project and the draw can be re-derived (ADR-0030).
+  contents:
+  - eri_osm_buildings
+  - eri_draw_srs
+  - eri_draw_clusters
+  - eri_draw_read
+  - eri_draw_replay
 
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >

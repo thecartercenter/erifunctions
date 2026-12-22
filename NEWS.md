@@ -1,3 +1,64 @@
+# erifunctions 0.10.0
+
+## Action needed: ODK downloads keep every value as text (#407)
+
+`download_odk_form()` let readr guess each column's type from its first rows. Coded answers and
+barcodes lost their leading zeros (`"007"` became `7`), and a column whose first rows were blank
+could come back as all `NA`. It now reads every column as text, exactly as ODK Central exported it,
+and an empty cell is the only missing value. Cast the columns you need after downloading, for example
+`as.integer()` on a count. `col_types = "guess"` brings back guessed types, now guessed from every row.
+
+This changes what `eri_odk_sync()` writes: the raw Parquet tables of a form are all text from its next
+sync. Code that does arithmetic on a raw column, or compares one with a number, needs to cast it first.
+`download_form_attachments()` is unchanged: it still reads guessed types, so its `condition` and the attachment counts it returns stay numeric.
+
+## Link survey forms to sampled units by GPS (#425)
+
+`eri_link_by_gps()` links each survey form to the nearest sampled unit when it is within `max_dist`
+metres (default 50), and gives the distance. It lists forms with no unit close enough or no GPS, and
+units with more than one form, for review; it does not choose between them. Part of the LF survey
+pipeline (ADR-0029).
+
+## See which form version each submission used (#418)
+
+`eri_odk_form_versions()` lists every published version of an ODK form, oldest first. For each one
+it gives the publish date, the number of questions and the number of submissions made on it, and it
+says which questions were added, removed or changed type from one version to the next. Use it when a
+form changed during fieldwork, to see which records were collected with which questions. Submissions
+on a version missing from the published list (for example a draft) are counted and flagged.
+
+## Pull only the files you need from a shared folder (#415)
+
+`eri_research_pull()` has a `pattern` argument, a regular expression matched against each file's name.
+Only the matching files are pulled and recorded in `research.yaml`, so a project that needs one form's
+tables from a shared raw folder no longer pulls every other form in it. The record keeps the pattern,
+and pulls of the same folder with different patterns are recorded separately. A file belongs to the
+pull that last wrote it, so pulling it again with another pattern moves it to the newer record, and
+`eri_research_status(check_remote = TRUE)` checks each record against its own files only.
+
+## Recorded sampling draws and OpenStreetMap building frames (#424, ADR-0030)
+
+Draw a survey sample through erifunctions and it is saved with the research project when it is made,
+so the design can always be re-derived:
+
+- `eri_draw_srs()` draws a simple random sample, by stratum if you ask. `eri_draw_clusters()` draws
+  clusters with equal probability or in proportion to a size such as population, then optionally a
+  fixed number of units in each drawn cluster.
+- Each draw saves the frame as it was, the drawn units with their inclusion probabilities, and a
+  `draw.yaml` (seed, design, eligibility rule, file hashes, versions) to `sampling/<label>/` in the
+  project and on Azure, and lists it in `research.yaml`. A draw is never overwritten. Use
+  `dry_run = TRUE` to try a design first.
+- `eri_draw_replay()` re-draws from the saved files and confirms the same sample comes out.
+  `eri_draw_read()` reads a draw back.
+- A later phase passes `exclude =` the earlier draws' labels, so a redraw takes only units not drawn
+  before, and each phase's eligible frame is kept.
+- The `eligible =` rule may use the frame's columns, literal values and simple functions (`==`,
+  `%in%`, `is.na()`, `grepl()`, ...). Anything else is refused, at draw time and at replay.
+- `eri_osm_buildings()` turns an OpenStreetMap extract into a building frame inside a study area,
+  keeping each building's OSM version and edit time.
+
+erifunctions now imports the `sampling` package.
+
 # erifunctions 0.9.56
 
 ## Study CI uses the lockfile's R version (#430)
