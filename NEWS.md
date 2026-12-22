@@ -1,3 +1,26 @@
+# erifunctions (development version)
+
+## Recorded sampling draws and OpenStreetMap building frames (#424, ADR-0030)
+
+Draw a survey sample through erifunctions and it is saved with the research project when it is made,
+so the design can always be re-derived:
+
+- `eri_draw_srs()` draws a simple random sample, by stratum if you ask. `eri_draw_clusters()` draws
+  clusters with equal probability or in proportion to a size such as population, then optionally a
+  fixed number of units in each drawn cluster.
+- Each draw saves the frame as it was, the drawn units with their inclusion probabilities, and a
+  `draw.yaml` (seed, design, eligibility rule, file hashes, versions) to `sampling/<label>/` in the
+  project and on Azure, and lists it in `research.yaml`. A draw is never overwritten. Use
+  `dry_run = TRUE` to try a design first.
+- `eri_draw_replay()` re-draws from the saved files and confirms the same sample comes out.
+  `eri_draw_read()` reads a draw back.
+- A later phase passes `exclude =` the earlier draws' labels, so a redraw takes only units not drawn
+  before, and each phase's eligible frame is kept.
+- `eri_osm_buildings()` turns an OpenStreetMap extract into a building frame inside a study area,
+  keeping each building's OSM version and edit time.
+
+erifunctions now imports the `sampling` package.
+
 # erifunctions 0.9.56
 
 ## Study CI uses the lockfile's R version (#430)

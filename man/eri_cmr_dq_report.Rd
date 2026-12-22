@@ -53,7 +53,7 @@ clean. Any \verb{consistency:} rule that could not be evaluated on a sheet
 and returned in \verb{attr(<result>, "skipped_rules")} (columns \code{sheet},
 \code{rule}, \code{reason}, \code{expected}) -- a rule that could not run produced no
 flags because it never ran, not because the data passed it. A rule whose schema entry
-says \verb{skip_ok: true} (written for one sheet layout, so skipping on another
+says \code{skip_ok: true} (written for one sheet layout, so skipping on another
 is by design) is shown as a quiet note with \code{expected = TRUE}; any other
 skip is a warning, and means the schema's column aliases probably don't
 match the file. If \emph{every} rule skipped on a sheet, that is always a
@@ -101,7 +101,7 @@ eri_dq_flag_resolve(flags$flag_id[1], "fixed", note = "corrected upstream")
 }
 }
 \seealso{
-Other CMR pipeline functions:
+Other CMR pipeline functions: 
 \code{\link{eri_approve_cmr}()},
 \code{\link{eri_cmr_last_plan}()},
 \code{\link{eri_dq_review_note}()},
