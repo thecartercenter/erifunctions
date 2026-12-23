@@ -7,8 +7,9 @@
 #' the rows are put in the order given by `...` (as in [dplyr::arrange()]) and the first is kept.
 #' With no `...` the first row in the data's own order is kept.
 #'
-#' Rows with a missing value in any key column are never treated as duplicates of each other: they
-#' are all kept and counted in the print-out, because two missing ids are not the same person.
+#' Rows with a missing or blank value in any key column are never treated as duplicates of each
+#' other: they are all kept and counted in the print-out, because two missing ids are not the same
+#' person.
 #'
 #' @param data A data frame.
 #' @param keys `chr` The columns that identify a record, such as a participant id or a barcode. To
@@ -43,12 +44,12 @@ eri_dedupe <- function(data, keys, ...) {
 
   d <- data
   d$.eri_row <- seq_len(nrow(d))
-  na_key <- Reduce(`|`, lapply(keys, function(k) is.na(d[[k]])), FALSE)
+  na_key <- Reduce(`|`, lapply(keys, function(k) .eri_blank(d[[k]])), FALSE)
   key <- do.call(paste, c(lapply(keys, function(k) as.character(d[[k]])), sep = "\r"))
   key[na_key] <- paste0("\rNA\r", which(na_key))
   d$dup_n <- as.integer(stats::ave(seq_along(key), key, FUN = length))
 
-  ordered <- dplyr::arrange(d, factor(key, levels = unique(key)), !!!dots, .data$.eri_row)
+  ordered <- dplyr::arrange(d, factor(.env$key, levels = unique(.env$key)), !!!dots, .data$.eri_row)
   ordered_key <- key[ordered$.eri_row]
   first <- !duplicated(ordered_key)
   kept <- ordered[first, , drop = FALSE]
@@ -101,9 +102,12 @@ print.eri_dedupe <- function(x, ...) {
 #' @param ids Participant ids or barcodes.
 #' @param names The names recorded with them, the same length as `ids`.
 #' @param split The shared ids, from [eri_link_split_shared_ids()].
-#' @returns [eri_link_split_shared_ids()]: a character vector of shared ids. [eri_link_key()]: a
-#'   character vector of keys, the same length as `ids`. A row of a shared id with no name keeps the
-#'   plain id.
+#' @returns [eri_link_split_shared_ids()]: a character vector of shared ids, with the attribute
+#'   `detail`, a tibble of each shared id and its normalised names, to check before relying on the
+#'   split: a name typed two ways (one extra word, a typo) also makes an id shared. [eri_link_key()]:
+#'   a character vector of keys, the same length as `ids`. A row of a shared id with no name keeps the
+#'   plain id. When `split` carries `detail`, rows of a split id whose name is none of that id's
+#'   names, or is missing, are reported in a warning, because they will not link.
 #' @examples
 #' ids   <- c("K-01", "K-01", "K-02", "K-02")
 #' names <- c("Opio John", "Akello Grace", "Okot Peter", "peter okot")
@@ -114,10 +118,23 @@ print.eri_dedupe <- function(x, ...) {
 eri_link_split_shared_ids <- function(ids, names) {
   .eri_check_same_length(ids, names)
   nk <- .eri_name_key(names)
-  ok <- !is.na(ids) & !is.na(nk)
-  if (!any(ok)) return(character())
-  n_names <- tapply(nk[ok], as.character(ids[ok]), function(x) length(unique(x)))
-  sort(names(n_names)[n_names > 1L])
+  ids <- as.character(ids)
+  ok <- !.eri_blank(ids) & !is.na(nk)
+  per_id <- split(nk[ok], ids[ok])
+  per_id <- lapply(per_id, function(x) sort(unique(x)))
+  shared <- sort(names(per_id)[lengths(per_id) > 1L])
+  detail <- tibble::tibble(
+    id = shared,
+    n_names = unname(lengths(per_id[shared])),
+    names = unname(vapply(per_id[shared], paste, character(1L), collapse = "; "))
+  )
+  if (length(shared)) {
+    cli::cli_inform(c(
+      "i" = "{length(shared)} id{?s} carr{?ies/y} more than one name and will be split: {.val {utils::head(shared, 5)}}{if (length(shared) > 5) ', ...' else ''}.",
+      " " = "A name typed two ways (an extra word, a typo) also counts. Check {.code attr(x, \"detail\")} before relying on the split."
+    ))
+  }
+  structure(shared, detail = detail)
 }
 
 #' @rdname eri_link_split_shared_ids
@@ -126,7 +143,23 @@ eri_link_key <- function(ids, names, split = eri_link_split_shared_ids(ids, name
   .eri_check_same_length(ids, names)
   nk <- .eri_name_key(names)
   ids <- as.character(ids)
-  ifelse(!is.na(ids) & ids %in% split & !is.na(nk), paste0(ids, "|", nk), ids)
+  on_split <- !.eri_blank(ids) & ids %in% split
+  key <- ifelse(on_split & !is.na(nk), paste0(ids, "|", nk), ids)
+  # Rows of a split id whose name is not one of that id's names (or that have no name) match no key
+  # built from the split's own rows: say so, rather than let them drop out of a link.
+  detail <- attr(split, "detail")
+  if (any(on_split) && !is.null(detail)) {
+    known <- strsplit(detail$names, "; ", fixed = TRUE)
+    names(known) <- detail$id
+    stray <- on_split & (is.na(nk) | !mapply(function(i, k) k %in% known[[i]], ids, nk))
+    if (any(stray)) {
+      cli::cli_warn(c(
+        "{sum(stray)} row{?s} on a split id ha{?s/ve} a name that is none of that id's names, or no name: {.val {utils::head(unique(ids[stray]), 5)}}.",
+        "i" = "These rows will not link to anyone. Check the names; a typo on one side is the usual cause."
+      ))
+    }
+  }
+  key
 }
 
 .eri_check_same_length <- function(ids, names) {
@@ -135,9 +168,16 @@ eri_link_key <- function(ids, names, split = eri_link_split_shared_ids(ids, name
   }
 }
 
+# Missing or blank (after trimming) values.
+.eri_blank <- function(x) is.na(x) | !nzchar(trimws(as.character(x)))
+
 # A name for matching only: ASCII letters, lower case, words sorted and joined by "-". NA when empty.
+# stringi's Latin-ASCII transliteration does not depend on the locale or the iconv build.
 .eri_name_key <- function(x) {
-  words <- strsplit(.eri_normalize_name(x), " ", fixed = TRUE)
+  x <- as.character(x)
+  ascii <- stringi::stri_trans_general(x, "Latin-ASCII")
+  ascii <- tolower(gsub("[[:punct:]]", " ", ascii))
+  words <- strsplit(trimws(gsub("\\s+", " ", ascii)), " ", fixed = TRUE)
   k <- vapply(words, function(w) {
     w <- gsub("[^a-z]", "", w)
     paste(sort(w[nzchar(w)]), collapse = "-")

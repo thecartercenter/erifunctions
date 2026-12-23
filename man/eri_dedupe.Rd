@@ -33,8 +33,9 @@ the rows are put in the order given by \code{...} (as in \code{\link[dplyr:arran
 With no \code{...} the first row in the data's own order is kept.
 }
 \details{
-Rows with a missing value in any key column are never treated as duplicates of each other: they
-are all kept and counted in the print-out, because two missing ids are not the same person.
+Rows with a missing or blank value in any key column are never treated as duplicates of each
+other: they are all kept and counted in the print-out, because two missing ids are not the same
+person.
 }
 \examples{
 forms <- data.frame(id = c("A1", "A1", "B2", NA, NA), recordtype = c("1", "3", "3", "3", "3"),

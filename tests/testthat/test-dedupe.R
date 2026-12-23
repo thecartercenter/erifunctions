@@ -43,25 +43,59 @@ test_that("eri_dedupe refuses bad input", {
 test_that("shared ids are split by normalised name and resubmissions stay duplicates", {
   ids   <- c("K-01", "K-01", "K-01", "K-02", "K-02", "K-03", "K-03", NA)
   nms   <- c("Opio John-Paul", "JOHN PAUL OPIO", "Akello Grace", "Okot Peter", NA, "Ábalo Ana", "abalo ana", "X")
-  split <- eri_link_split_shared_ids(ids, nms)
-  expect_equal(split, "K-01")
+  split <- suppressMessages(eri_link_split_shared_ids(ids, nms))
+  expect_equal(as.vector(split), "K-01")
   key <- eri_link_key(ids, nms, split)
   expect_equal(key, c("K-01|john-opio-paul", "K-01|john-opio-paul", "K-01|akello-grace", "K-02", "K-02",
                       "K-03", "K-03", NA))
   # Deduplicating on the key keeps both people of K-01 and drops the resubmission.
   d <- eri_dedupe(data.frame(key = key, name = nms), "key")
   expect_equal(sum(grepl("^K-01", d$kept$key)), 2L)
-  expect_equal(eri_link_split_shared_ids(character(), character()), character())
+  expect_equal(as.vector(eri_link_split_shared_ids(character(), character())), character())
   expect_error(eri_link_key("a", c("x", "y")), "same length")
 })
 
 test_that("a result links to the enrolled person with the same name on a shared id", {
   enr <- data.frame(id = c("K-01", "K-01"), name = c("Opio John", "Akello Grace"))
   res <- data.frame(id = c("K-01", "K-01"), name = c("grace akello", "JOHN  OPIO"), result = c("0", "1"))
-  split <- eri_link_split_shared_ids(enr$id, enr$name)
+  split <- suppressMessages(eri_link_split_shared_ids(enr$id, enr$name))
   enr$key <- eri_link_key(enr$id, enr$name, split)
   res$key <- eri_link_key(res$id, res$name, split)
   m <- merge(enr, res[, c("key", "result")], by = "key")
   expect_equal(m$result[m$name == "Opio John"], "1")
   expect_equal(m$result[m$name == "Akello Grace"], "0")
+})
+
+test_that("a data column named key does not change which row is kept", {
+  f <- .forms()
+  f$key <- c("z", "a", "a", "a", "a", "a", "a", "a")
+  d <- eri_dedupe(f, "id", dplyr::desc(recordtype == "3"), dplyr::desc(sub))
+  expect_equal(d$kept$sub[d$kept$id %in% "A1"], as.Date("2026-11-03"))
+})
+
+test_that("blank ids are missing, not one shared id", {
+  f <- data.frame(id = c("", " ", "", "A"), x = 1:4)
+  d <- eri_dedupe(f, "id")
+  expect_equal(nrow(d$kept), 4L)
+  expect_equal(d$n_missing_key, 3L)
+  expect_equal(as.vector(eri_link_split_shared_ids(c("", ""), c("Ana", "Bea"))), character())
+})
+
+test_that("accented and plain names match whatever the locale", {
+  expect_equal(.eri_name_key(c("Ábalo Ana", "abalo  ana", "ÉMILE-Zoë")), c("abalo-ana", "abalo-ana", "emile-zoe"))
+  withr::with_locale(c(LC_CTYPE = "C"), {
+    expect_equal(.eri_name_key("Ábalo Ana"), "abalo-ana")
+  })
+})
+
+test_that("the split reports its names, and stray names on a split id warn", {
+  expect_message(split <- eri_link_split_shared_ids(c("K-05", "K-05"), c("Opio John", "Opio John Paul")),
+                 "more than one name")
+  expect_equal(attr(split, "detail")$names, "john-opio; john-opio-paul")
+  enr <- data.frame(id = c("K-01", "K-01"), name = c("Opio John", "Akello Grace"))
+  split <- suppressMessages(eri_link_split_shared_ids(enr$id, enr$name))
+  expect_warning(k <- eri_link_key(c("K-01", "K-01", "K-02"), c("Akelo Grace", NA, "x"), split),
+                 "2 rows on a split id")
+  expect_equal(k, c("K-01|akelo-grace", "K-01", "K-02"))
+  expect_no_warning(eri_link_key(enr$id, enr$name, split))
 })

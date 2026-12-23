@@ -17,9 +17,12 @@ eri_link_key(ids, names, split = eri_link_split_shared_ids(ids, names))
 \item{split}{The shared ids, from \code{\link[=eri_link_split_shared_ids]{eri_link_split_shared_ids()}}.}
 }
 \value{
-\code{\link[=eri_link_split_shared_ids]{eri_link_split_shared_ids()}}: a character vector of shared ids. \code{\link[=eri_link_key]{eri_link_key()}}: a
-character vector of keys, the same length as \code{ids}. A row of a shared id with no name keeps the
-plain id.
+\code{\link[=eri_link_split_shared_ids]{eri_link_split_shared_ids()}}: a character vector of shared ids, with the attribute
+\code{detail}, a tibble of each shared id and its normalised names, to check before relying on the
+split: a name typed two ways (one extra word, a typo) also makes an id shared. \code{\link[=eri_link_key]{eri_link_key()}}:
+a character vector of keys, the same length as \code{ids}. A row of a shared id with no name keeps the
+plain id. When \code{split} carries \code{detail}, rows of a split id whose name is none of that id's
+names, or is missing, are reported in a warning, because they will not link.
 }
 \description{
 A participant id or a barcode is sometimes issued to two different people. De-duplicated on the
