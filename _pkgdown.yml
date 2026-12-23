@@ -353,6 +353,8 @@ reference:
   contents:
   - eri_dedupe
   - eri_link_split_shared_ids
+  - eri_lf_ag_final
+  - eri_lf_ag_rules
 
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
