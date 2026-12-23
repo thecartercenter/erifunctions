@@ -1,5 +1,18 @@
 # erifunctions (development version)
 
+## De-duplicate and keep what was dropped (#411)
+
+`eri_dedupe(data, keys, ...)` keeps one row per key, chosen by the orderings you give (for example
+finalised forms first, then the latest submission), and returns the dropped rows with the reason, so a
+report can say how many records were removed and why. Rows with a missing key are all kept.
+
+## Ids carried by more than one person (#432)
+
+When a participant id or barcode was issued to two different people, de-duplicating on the id drops
+one of them. `eri_link_split_shared_ids()` finds ids whose rows carry more than one name, and
+`eri_link_key()` gives each person on such an id their own key (`"<id>|<name>"`). Build the key on
+both sides of a link so a result follows the person whose name it carries.
+
 ## One rule for the final antigen result (#409)
 
 `eri_lf_ag_final()` turns a first antigen test (QFAT, FTS) and its retest into one final result:
