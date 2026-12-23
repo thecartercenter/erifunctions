@@ -160,3 +160,143 @@ print.eri_gps_link <- function(x, ...) {
   g <- sf::st_as_sf(data.frame(lon = lon, lat = lat), coords = c("lon", "lat"), crs = 4326)
   list(geom = sf::st_geometry(g), missing = missing)
 }
+
+#' Link lab results to people by barcode
+#'
+#' Joins result records to enrolment records on a barcode, normalised so that case and spaces do not
+#' matter (`" fts 0012"` and `"FTS0012"` are the same barcode), optionally together with other columns
+#' such as a team number. Nothing is dropped silently: results and enrolments that find no partner are
+#' returned as orphans, and a barcode that appears on more than one result or more than one enrolment
+#' is a conflict. Conflicted rows are not linked at all, because the function cannot know which pairing
+#' is right; resolve them (for example with [eri_dedupe()] or [eri_link_key()]) and link again.
+#'
+#' @param results Result records, a data frame.
+#' @param enrolment Enrolment records, a data frame.
+#' @param by `chr` The columns to join on: the barcode first, then any others. Name an element to join
+#'   columns with different names, `c("<results column>" = "<enrolment column>")`, as in
+#'   [dplyr::inner_join()]. Only the first (the barcode) is normalised; the others must match exactly.
+#' @param suffix `chr` Two suffixes for columns other than `by` that both tables have.
+#' @returns An `eri_barcode_link` object, a list with:
+#'   * `linked`: one row per linked pair, the results' columns then the enrolment's, with
+#'     `link_barcode`, the normalised barcode.
+#'   * `results_orphans`, `enrolment_orphans`: rows with no partner, including rows with no barcode.
+#'   * `conflicts`: one row per barcode (and other `by` values) found on more than one result or
+#'     enrolment: `link_barcode`, the other `by` columns, `n_results` and `n_enrolment`. The rows
+#'     themselves are in `results_conflicts` and `enrolment_conflicts`.
+#'
+#'   Every input row is in exactly one of `linked`, the orphans or the conflicts.
+#' @examples
+#' enr <- data.frame(bc = c("FTS001", "FTS002", "FTS003", "FTS003"), age = c(7, 8, 6, 9))
+#' res <- data.frame(barcode = c("fts 001", "FTS002", "FTS003", "FTS009"), result = c("0", "1", "0", "0"))
+#' lk <- eri_link_by_barcode(res, enr, by = c(barcode = "bc"))
+#' lk
+#' lk$linked
+#' lk$conflicts
+#' @export
+eri_link_by_barcode <- function(results, enrolment, by, suffix = c(".results", ".enrolment")) {
+  if (!is.data.frame(results) || !is.data.frame(enrolment)) {
+    cli::cli_abort("{.arg results} and {.arg enrolment} must be data frames.")
+  }
+  if (!is.character(by) || !length(by) || anyNA(by)) cli::cli_abort("{.arg by} must name the barcode column, then any others.")
+  by_r <- if (is.null(names(by))) by else ifelse(nzchar(names(by)), names(by), by)
+  by_e <- unname(by)
+  miss_r <- setdiff(by_r, names(results))
+  miss_e <- setdiff(by_e, names(enrolment))
+  if (length(miss_r) || length(miss_e)) {
+    cli::cli_abort(c(
+      "The {.arg by} columns must exist in both tables.",
+      "x" = if (length(miss_r)) "Not in {.arg results}: {.field {miss_r}}.",
+      "x" = if (length(miss_e)) "Not in {.arg enrolment}: {.field {miss_e}}."
+    ))
+  }
+  if (!is.character(suffix) || length(suffix) != 2L || suffix[1] == suffix[2]) {
+    cli::cli_abort("{.arg suffix} must be two different strings.")
+  }
+  if ("link_barcode" %in% c(names(results), names(enrolment))) {
+    cli::cli_abort("A table already has a column {.field link_barcode}. Rename it first.")
+  }
+
+  r <- tibble::as_tibble(results)
+  e <- tibble::as_tibble(enrolment)
+  r$link_barcode <- .eri_norm_barcode(r[[by_r[1]]])
+  e$link_barcode <- .eri_norm_barcode(e[[by_e[1]]])
+  key_r <- .eri_link_rowkey(r, c("link_barcode", by_r[-1]))
+  key_e <- .eri_link_rowkey(e, c("link_barcode", by_e[-1]))
+
+  n_r <- table(key_r[!is.na(key_r)])
+  n_e <- table(key_e[!is.na(key_e)])
+  bad <- sort(union(names(n_r)[n_r > 1L], names(n_e)[n_e > 1L]))
+  conf_r <- !is.na(key_r) & key_r %in% bad
+  conf_e <- !is.na(key_e) & key_e %in% bad
+  linkable_r <- !is.na(key_r) & !conf_r
+  linkable_e <- !is.na(key_e) & !conf_e
+  hit_r <- linkable_r & key_r %in% key_e[linkable_e]
+  hit_e <- linkable_e & key_e %in% key_r[linkable_r]
+
+  rr <- r[hit_r, , drop = FALSE]
+  ee <- e[hit_e, , drop = FALSE]
+  ee <- ee[match(key_r[hit_r], key_e[hit_e]), , drop = FALSE]
+  drop_e <- c(by_e, "link_barcode")
+  common <- setdiff(intersect(names(rr), setdiff(names(ee), drop_e)), c(by_r, "link_barcode"))
+  names(rr)[names(rr) %in% common] <- paste0(names(rr)[names(rr) %in% common], suffix[1])
+  ee_out <- ee[, setdiff(names(ee), drop_e), drop = FALSE]
+  names(ee_out)[names(ee_out) %in% common] <- paste0(names(ee_out)[names(ee_out) %in% common], suffix[2])
+  linked <- dplyr::bind_cols(rr, ee_out)
+
+  conflicts <- if (length(bad)) {
+    # Label each conflicted key with its barcode and other join values, from whichever side has it.
+    lab_cols <- c("link_barcode", by_r[-1])
+    from_r <- match(bad, key_r)
+    from_e <- match(bad, key_e)
+    lab <- stats::setNames(as.data.frame(lapply(seq_along(lab_cols), function(i) {
+      vr <- as.character(r[[c("link_barcode", by_r[-1])[i]]])[from_r]
+      ve <- as.character(e[[c("link_barcode", by_e[-1])[i]]])[from_e]
+      ifelse(is.na(from_r), ve, vr)
+    }), stringsAsFactors = FALSE), lab_cols)
+    lab <- tibble::as_tibble(lab)
+    lab$n_results <- as.integer(ifelse(bad %in% names(n_r), n_r[bad], 0L))
+    lab$n_enrolment <- as.integer(ifelse(bad %in% names(n_e), n_e[bad], 0L))
+    lab
+  } else {
+    tibble::tibble(link_barcode = character(), n_results = integer(), n_enrolment = integer())
+  }
+
+  structure(
+    list(
+      linked = linked,
+      results_orphans = r[!hit_r & !conf_r, , drop = FALSE],
+      enrolment_orphans = e[!hit_e & !conf_e, , drop = FALSE],
+      conflicts = conflicts,
+      results_conflicts = r[conf_r, , drop = FALSE],
+      enrolment_conflicts = e[conf_e, , drop = FALSE]
+    ),
+    class = "eri_barcode_link"
+  )
+}
+
+#' @export
+print.eri_barcode_link <- function(x, ...) {
+  cli::cli_text("Barcode link: {nrow(x$linked)} result{?s} linked.")
+  cli::cli_bullets(c(
+    "*" = "Results with no enrolment: {nrow(x$results_orphans)}",
+    "*" = "Enrolments with no result: {nrow(x$enrolment_orphans)}",
+    "*" = "Barcodes on more than one result or enrolment (not linked): {nrow(x$conflicts)}, covering {nrow(x$results_conflicts)} result{?s} and {nrow(x$enrolment_conflicts)} enrolment{?s}"
+  ))
+  invisible(x)
+}
+
+# Upper case with every space removed; blank is NA.
+.eri_norm_barcode <- function(x) {
+  k <- toupper(gsub("\\s+", "", as.character(x)))
+  k[is.na(x) | !nzchar(k)] <- NA_character_
+  k
+}
+
+# One text key per row from the join columns; NA when any of them is missing or blank.
+.eri_link_rowkey <- function(d, cols) {
+  parts <- lapply(cols, function(k) trimws(as.character(d[[k]])))
+  miss <- Reduce(`|`, lapply(parts, function(p) is.na(p) | !nzchar(p)), FALSE)
+  key <- do.call(paste, c(parts, sep = "\r"))
+  key[miss] <- NA_character_
+  key
+}

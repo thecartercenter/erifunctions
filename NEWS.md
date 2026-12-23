@@ -1,5 +1,12 @@
 # erifunctions (development version)
 
+## Link lab results to people by barcode (#410)
+
+`eri_link_by_barcode(results, enrolment, by)` joins results to enrolment records on a barcode, ignoring
+case and spaces, optionally with a team column too. Results and enrolments with no partner come back as
+orphans, and a barcode on more than one result or enrolment comes back as a conflict and is not linked,
+so every record is accounted for.
+
 ## One rule for the final antigen result (#409)
 
 `eri_lf_ag_final()` turns a first antigen test (QFAT, FTS) and its retest into one final result:
