@@ -35,6 +35,7 @@ Imports:
     rlang,
     sampling,
     sf,
+    stringi,
     tibble,
     tidyr,
     utils,
