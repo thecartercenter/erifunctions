@@ -1,5 +1,21 @@
 # erifunctions (development version)
 
+## WHO 2025 LF decision rules: TAS, EMS and pending results (#423, #412)
+
+- `eri_lf_tas_plan(N)` gives the TAS sample size and critical cut-off from WHO Table 11 for a survey
+  population, with the smaller binomial minimum as a labelled extra. `eri_lf_tas_table11()` returns the
+  table.
+- `eri_lf_tas_decision(tested, positives, N)` applies the TAS rule. When a survey falls short of its
+  sample size it uses section 7.3.5 as WHO writes it, and warns when that row's cut-off is laxer than
+  the binomial one at the number tested, so the report can say why. The equivalent n, binomial cut-off,
+  power and one-sided upper bound come back as labelled extras.
+- `eri_lf_ems_decision()` applies the EMS rule per site (Ag below 2% or Mf below 1%, aged 20 and
+  over, Ag-positives with no Mf result counted as Mf-positive) and for the evaluation unit.
+- `eri_lf_site_decision()` is the shared decision step: pass, fail, pending (outstanding results
+  could change it) or undecidable (no valid result), never a silent pass.
+
+Every result carries the manual section it implements.
+
 ## One rule for the final antigen result (#409)
 
 `eri_lf_ag_final()` turns a first antigen test (QFAT, FTS) and its retest into one final result:
