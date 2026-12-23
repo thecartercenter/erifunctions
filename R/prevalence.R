@@ -36,7 +36,8 @@ eri_prev_ci <- function(x, n, conf = 0.95, sided = c("one", "two")) {
 #' Bounds for a weighted prevalence from a [survey::svydesign()] object, by up to three methods:
 #'
 #' * `"korn_graubard"`: Korn-Graubard, the Clopper-Pearson interval on the design-based effective
-#'   sample size, with that effective n **capped at the number tested**.
+#'   sample size `p(1 - p) / var(p)`, scaled by `(t[n-1] / t[df])^2` for the design's degrees of
+#'   freedom, and **capped at the number tested**. It needs at least two PSUs.
 #'   `survey::svyciprop(method = "beta")` does not cap it, so with very few positives the design
 #'   variance can come out below the binomial one and the bound tighter than a simple random sample
 #'   of the same size. With no positives (or zero variance) the effective n is the number tested.
@@ -84,14 +85,18 @@ eri_prev_bounds <- function(design, y, method = NULL, icc = NULL, conf = 0.95, s
   v <- design$variables[[y]]
   if (is.logical(v)) v <- as.integer(v)
   if (!is.numeric(v) || any(!v %in% c(0, 1, NA))) cli::cli_abort("{.field {y}} must be 0/1 or TRUE/FALSE.")
+  # Drop missing outcomes through the design's own subsetting, which keeps calibrated and
+  # post-stratified designs valid (it may keep the rows with zero weight), then count only rows in use.
+  design$variables$.eri_y <- as.numeric(v)
   design <- design[!is.na(v), ]
-  design$variables[[y]] <- v[!is.na(v)]
-  n <- nrow(design$variables)
+  w_all <- stats::weights(design)
+  in_use <- w_all > 0 & !is.na(design$variables$.eri_y)
+  n <- sum(in_use)
   if (n == 0L) cli::cli_abort("{.field {y}} has no non-missing values.")
 
-  est <- survey::svymean(stats::as.formula(paste0("~`", y, "`")), design)
+  est <- survey::svymean(~.eri_y, design, na.rm = TRUE)
   p <- unname(stats::coef(est))
-  w <- stats::weights(design)
+  w <- w_all[in_use]
   kish <- sum(w)^2 / sum(w^2)
   a <- if (sided == "two") (1 - conf) / 2 else 1 - conf
 
@@ -99,12 +104,24 @@ eri_prev_bounds <- function(design, y, method = NULL, icc = NULL, conf = 0.95, s
   if ("korn_graubard" %in% method) {
     var_p <- unname(stats::vcov(est))[1]
     df <- survey::degf(design)
-    n_eff <- if (p > 0 && var_p > 0) p * (1 - p) / var_p * (stats::qt(1 - a, df) / stats::qnorm(1 - a))^2 else n
+    if (!is.finite(df) || df < 1) {
+      cli::cli_abort("Korn-Graubard needs a design with at least two PSUs in a stratum (design degrees of freedom {df}). Use {.code method = \"kish\"} instead.")
+    }
+    # Korn & Graubard (1998): scale the effective n by (t_{n-1} / t_{df})^2, at most 1 when df < n - 1.
+    n_eff <- if (p > 0 && var_p > 0) {
+      p * (1 - p) / var_p * (stats::qt(1 - a, n - 1) / stats::qt(1 - a, df))^2
+    } else {
+      n
+    }
     rows[[length(rows) + 1L]] <- list(method = "korn_graubard", icc = NA_real_, n_eff = min(n_eff, n))
   }
   if ("kish" %in% method) rows[[length(rows) + 1L]] <- list(method = "kish", icc = NA_real_, n_eff = kish)
   if ("icc" %in% method) {
-    m <- as.numeric(table(design$cluster[[1]]))
+    # PSUs are nested in strata, so count rows per stratum x PSU: labels reused across strata are
+    # different PSUs.
+    psu <- design$cluster[[1]][in_use]
+    if (!is.null(design$strata)) psu <- paste(design$strata[[1]][in_use], psu, sep = "\r")
+    m <- as.numeric(table(psu))
     m_bar <- sum(m^2) / sum(m)
     for (r in icc) rows[[length(rows) + 1L]] <- list(method = "icc", icc = r, n_eff = kish / (1 + (m_bar - 1) * r))
   }

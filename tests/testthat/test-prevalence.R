@@ -80,3 +80,43 @@ test_that("eri_prev_bounds drops missing outcomes, takes logicals, and refuses b
   d2 <- .des(rep(c(0, 2), 50), psu = rep(1:20, each = 5))
   expect_error(eri_prev_bounds(d2, "y"), "0/1")
 })
+
+test_that("the Korn-Graubard effective n uses (t_{n-1} / t_df)^2 and matches svyciprop below the cap", {
+  skip_if_not_installed("survey")
+  set.seed(3)
+  # 30 PSUs of 20, positives clustered so the design effect is well above 1 and the cap does not bind.
+  y <- unlist(lapply(1:30, function(i) rbinom(20, 1, if (i <= 5) 0.3 else 0.02)))
+  des <- .des(y, psu = rep(1:30, each = 20))
+  b <- eri_prev_bounds(des, "y", method = "korn_graubard", sided = "two")
+  m <- survey::svymean(~y, des)
+  p <- unname(coef(m)); v <- unname(vcov(m))[1]
+  want <- p * (1 - p) / v * (qt(0.975, 599) / qt(0.975, 29))^2
+  expect_lt(b$n_eff, 600)
+  expect_equal(b$n_eff, want)
+  ci <- survey::svyciprop(~y, des, method = "beta")
+  expect_equal(c(b$lower, b$upper), unname(attr(ci, "ci")), tolerance = 1e-6)
+})
+
+test_that("one PSU is refused for Korn-Graubard, and post-stratified designs drop missing outcomes", {
+  skip_if_not_installed("survey")
+  one <- survey::svydesign(ids = ~1, weights = ~w, data = data.frame(y = c(1, 0, 0), w = 1)[, c("y", "w")],
+                           strata = NULL)
+  expect_no_error(eri_prev_bounds(one, "y", method = "kish"))
+  d2 <- survey::svydesign(ids = ~psu, weights = ~w, data = data.frame(y = c(1, 0, 0, 0), psu = c(1, 1, 2, 2), w = 1))
+  d1 <- subset(d2, psu == 1)
+  expect_error(eri_prev_bounds(d1, "y", method = "korn_graubard"), "at least two PSUs")
+  dat <- data.frame(y = c(1, NA, 0, 0, 0, 1, 0, NA, 0, 0), psu = rep(1:5, each = 2), w = 1,
+                    g = rep(c("a", "b"), 5))
+  des <- survey::postStratify(survey::svydesign(ids = ~psu, weights = ~w, data = dat), ~g,
+                              data.frame(g = c("a", "b"), Freq = c(50, 50)))
+  b <- eri_prev_bounds(des, "y", method = "kish")
+  expect_equal(b$n, 8L)
+})
+
+test_that("ICC cluster sizes count PSU labels reused in different strata as different PSUs", {
+  skip_if_not_installed("survey")
+  dat <- data.frame(y = rep(c(1, 0, 0, 0, 0), 8), st = rep(1:2, each = 20), psu = rep(rep(1:4, each = 5), 2), w = 1)
+  des <- survey::svydesign(ids = ~psu, strata = ~st, weights = ~w, data = dat, nest = TRUE)
+  b <- eri_prev_bounds(des, "y", method = "icc", icc = 0.1)
+  expect_equal(b$n_eff, 40 / (1 + 4 * 0.1))   # 8 PSUs of 5, not 4 of 10
+})
