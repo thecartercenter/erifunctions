@@ -353,6 +353,11 @@ reference:
   contents:
   - eri_lf_ag_final
   - eri_lf_ag_rules
+  - eri_lf_tas_table11
+  - eri_lf_tas_plan
+  - eri_lf_tas_decision
+  - eri_lf_ems_decision
+  - eri_lf_site_decision
 
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
