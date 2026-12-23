@@ -90,7 +90,7 @@ eri_prev_bounds <- function(design, y, method = NULL, icc = NULL, conf = 0.95, s
   design$variables$.eri_y <- as.numeric(v)
   design <- design[!is.na(v), ]
   w_all <- stats::weights(design)
-  in_use <- w_all > 0 & !is.na(design$variables$.eri_y)
+  in_use <- w_all != 0 & !is.na(design$variables$.eri_y)
   n <- sum(in_use)
   if (n == 0L) cli::cli_abort("{.field {y}} has no non-missing values.")
 
