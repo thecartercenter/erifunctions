@@ -1,5 +1,12 @@
 # erifunctions (development version)
 
+## Link lab results to people by barcode (#410)
+
+`eri_link_by_barcode(results, enrolment, by)` joins results to enrolment records on a barcode, ignoring
+case and spaces, optionally with a team column too. Results and enrolments with no partner come back as
+orphans, and a barcode on more than one result or enrolment comes back as a conflict and is not linked,
+so every record is accounted for.
+
 ## De-duplicate and keep what was dropped (#411)
 
 `eri_dedupe(data, keys, ...)` keeps one row per key, chosen by the orderings you give (for example

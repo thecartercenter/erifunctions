@@ -355,6 +355,7 @@ reference:
   - eri_link_split_shared_ids
   - eri_lf_ag_final
   - eri_lf_ag_rules
+  - eri_link_by_barcode
 
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
