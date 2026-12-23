@@ -54,3 +54,6 @@ sandbox/.az_container_cache.rds
 # Claude Code session/memory files; the repo's skills are tracked
 .claude/*
 !.claude/skills/
+
+# testthat writes this when a run fails
+tests/testthat/testthat-problems.rds
