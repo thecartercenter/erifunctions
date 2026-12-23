@@ -353,6 +353,8 @@ reference:
   contents:
   - eri_prev_ci
   - eri_prev_bounds
+  - eri_lf_ag_final
+  - eri_lf_ag_rules
 
 - title: "Collaboration: SharePoint, Teams & feedback"
   desc: >
