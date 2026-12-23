@@ -351,6 +351,8 @@ reference:
     The steps every LF survey shares, from test results to the WHO decision (ADR-0029): the final
     antigen result, linking and de-duplicating records, prevalence bounds and the TAS and EMS rules.
   contents:
+  - eri_prev_ci
+  - eri_prev_bounds
   - eri_dedupe
   - eri_link_split_shared_ids
   - eri_lf_ag_final
