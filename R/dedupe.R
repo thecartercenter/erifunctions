@@ -105,8 +105,10 @@ print.eri_dedupe <- function(x, ...) {
 #' @returns [eri_link_split_shared_ids()]: a character vector of shared ids, with the attribute
 #'   `detail`, a tibble of each shared id and its normalised names, to check before relying on the
 #'   split: a name typed two ways (one extra word, a typo) also makes an id shared. [eri_link_key()]:
-#'   a character vector of keys, the same length as `ids`. A row of a shared id with no name keeps the
-#'   plain id. When `split` carries `detail`, rows of a split id whose name is none of that id's
+#'   a character vector of keys, the same length as `ids`. A row of a shared id with no name gets an
+#'   `NA` key: it cannot be told apart, so [eri_dedupe()] keeps it as a missing key. Join on the key
+#'   with `na_matches = "never"` (dplyr) or `incomparables = NA` (`merge()`) so `NA` keys do not
+#'   match each other. When `split` carries `detail`, rows of a split id whose name is none of that id's
 #'   names, or is missing, are reported in a warning, because they will not link.
 #' @examples
 #' ids   <- c("K-01", "K-01", "K-02", "K-02")
@@ -144,7 +146,9 @@ eri_link_key <- function(ids, names, split = eri_link_split_shared_ids(ids, name
   nk <- .eri_name_key(names)
   ids <- as.character(ids)
   on_split <- !.eri_blank(ids) & ids %in% split
-  key <- ifelse(on_split & !is.na(nk), paste0(ids, "|", nk), ids)
+  # A row of a split id with no name cannot be told apart from the others: its key is NA, so it
+  # neither links nor counts as a duplicate of another nameless row.
+  key <- ifelse(on_split, ifelse(is.na(nk), NA_character_, paste0(ids, "|", nk)), ids)
   # Rows of a split id whose name is not one of that id's names (or that have no name) match no key
   # built from the split's own rows: say so, rather than let them drop out of a link.
   detail <- attr(split, "detail")
@@ -175,7 +179,10 @@ eri_link_key <- function(ids, names, split = eri_link_split_shared_ids(ids, name
 # stringi's Latin-ASCII transliteration does not depend on the locale or the iconv build.
 .eri_name_key <- function(x) {
   x <- as.character(x)
-  ascii <- stringi::stri_trans_general(x, "Latin-ASCII")
+  # Any script to Latin, then ASCII; apostrophes are dropped ("O'Brien" = "OBrien"), other
+  # punctuation separates words.
+  ascii <- stringi::stri_trans_general(x, "Any-Latin; Latin-ASCII")
+  ascii <- gsub("['`\u2019]", "", ascii)
   ascii <- tolower(gsub("[[:punct:]]", " ", ascii))
   words <- strsplit(trimws(gsub("\\s+", " ", ascii)), " ", fixed = TRUE)
   k <- vapply(words, function(w) {

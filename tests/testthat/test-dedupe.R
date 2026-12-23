@@ -48,6 +48,11 @@ test_that("shared ids are split by normalised name and resubmissions stay duplic
   key <- eri_link_key(ids, nms, split)
   expect_equal(key, c("K-01|john-opio-paul", "K-01|john-opio-paul", "K-01|akello-grace", "K-02", "K-02",
                       "K-03", "K-03", NA))
+  # Non-Latin scripts and apostrophes
+  expect_false(is.na(.eri_name_key("\u12a0\u1260\u1260")))
+  expect_equal(.eri_name_key(c("O'Brien Sean", "obrien sean")), c("obrien-sean", "obrien-sean"))
+  am <- suppressMessages(eri_link_split_shared_ids(c("E-01", "E-01"), c("\u12a0\u1260\u1260", "\u1218\u1235\u1348\u1295")))
+  expect_equal(as.vector(am), "E-01")
   # Deduplicating on the key keeps both people of K-01 and drops the resubmission.
   d <- eri_dedupe(data.frame(key = key, name = nms), "key")
   expect_equal(sum(grepl("^K-01", d$kept$key)), 2L)
@@ -96,6 +101,6 @@ test_that("the split reports its names, and stray names on a split id warn", {
   split <- suppressMessages(eri_link_split_shared_ids(enr$id, enr$name))
   expect_warning(k <- eri_link_key(c("K-01", "K-01", "K-02"), c("Akelo Grace", NA, "x"), split),
                  "2 rows on a split id")
-  expect_equal(k, c("K-01|akelo-grace", "K-01", "K-02"))
+  expect_equal(k, c("K-01|akelo-grace", NA, "K-02"))
   expect_no_warning(eri_link_key(enr$id, enr$name, split))
 })
